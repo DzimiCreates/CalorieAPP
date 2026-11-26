@@ -12,7 +12,9 @@ Svi podaci ostaju **samo na telefonu** (bez naloga). Internet koristi samo opcio
 
 ## Instalacija na telefon
 
-1. Prebaci `Kalorije-1.1.apk` na telefon (npr. preuzmi ga iz ove sesije, pošalji sebi mejlom ili preko Drive-a).
+1. Na telefonu, u Chrome-u, otvori link za preuzimanje:
+   **https://github.com/DzimiCreates/CalorieAPP/raw/main/apk/Kalorije-1.1.apk**
+   (ako Chrome upozori da fajl može biti štetan, izaberi „Ipak preuzmi”).
 2. Otvori fajl na telefonu. Android će tražiti dozvolu „Instaliraj nepoznate aplikacije” za aplikaciju iz koje
    otvaraš fajl (Files, Chrome, Gmail…) — dozvoli je.
 3. Ako se pojavi Play Protect upozorenje („aplikacija nije skenirana”), izaberi **Ipak instaliraj**
