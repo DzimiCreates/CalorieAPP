@@ -4,6 +4,12 @@ Praćenje unetih kalorija, kalorija potrošenih na sobnom biciklu i jutarnje te�
 sa nedeljnim/mesečnim pregledom, tabelama, statistikom i automatskim zaključcima.
 Svi podaci ostaju **samo na telefonu** (bez naloga). Internet koristi samo opcioni razgovor sa Claude-om.
 
+![Ekrani aplikacije: Unos, Pregled, Zaključci](docs/izgled-aplikacije.png)
+
+![Razgovor sa Claude-om za unos obroka](docs/izgled-claude-cet.png)
+
+*Slike su napravljene sa izmišljenim probnim podacima.*
+
 ## Instalacija na telefon
 
 1. Prebaci `Kalorije-1.1.apk` na telefon (npr. preuzmi ga iz ove sesije, pošalji sebi mejlom ili preko Drive-a).
