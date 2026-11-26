@@ -2,6 +2,7 @@
 // u pregledaču: localStorage. Svi podaci ostaju na uređaju.
 import { Preferences } from '@capacitor/preferences';
 
+// Ključevi zadržavaju staro ime (pre preimenovanja u CalorieAPP) da bi postojeći podaci ostali posle ažuriranja.
 const KEY = 'kalorije-data-v1';
 const BACKUP_KEY = 'kalorije-data-v1-prev';
 

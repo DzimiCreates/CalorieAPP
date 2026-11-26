@@ -38,14 +38,14 @@ export async function shareFile(filename, content, mime) {
 export async function saveToDocuments(filename, content) {
   if (!Capacitor.isNativePlatform()) return shareFile(filename, content, 'text/plain');
   try {
-    await Filesystem.writeFile({ path: `Kalorije/${filename}`, data: content, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
-    return `Documents/Kalorije/${filename}`;
+    await Filesystem.writeFile({ path: `CalorieAPP/${filename}`, data: content, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+    return `Documents/CalorieAPP/${filename}`;
   } catch (e) {
     throw new Error('Snimanje u Documents nije uspelo: ' + (e?.message || e));
   }
 }
 
-export const backupName = (ext) => `kalorije-${todayKey()}.${ext}`;
+export const backupName = (ext) => `calorieapp-${todayKey()}.${ext}`;
 
 // ---------- uvoz ----------
 

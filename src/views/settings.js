@@ -53,7 +53,7 @@ function Reminders({ state }) {
       ${perm !== 'granted' && perm !== 'web' && html`<button class="btn small" onClick=${allow}>Dozvoli obaveštenja</button>`}
       <button class="btn small secondary" onClick=${test}>Probno obaveštenje</button>
     </div>
-    <p class="note">Ako podsetnici kasne ili ne stižu: Podešavanja telefona → Aplikacije → Kalorije → Baterija → „Bez ograničenja”.</p>
+    <p class="note">Ako podsetnici kasne ili ne stižu: Podešavanja telefona → Aplikacije → CalorieAPP → Baterija → „Bez ograničenja”.</p>
   </div>`;
 }
 
@@ -199,6 +199,6 @@ export function SettingsView({ state }) {
     <${Import} state=${state} />
     <${Export} state=${state} />
     <${Advanced} state=${state} />
-    <p class="note center">Kalorije v1.1 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
+    <p class="note center">CalorieAPP v1.2 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
   `;
 }

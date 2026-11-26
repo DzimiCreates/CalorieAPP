@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Kalorije</string>
-    <string name="title_activity_main">Kalorije</string>
+    <string name="app_name">CalorieAPP</string>
+    <string name="title_activity_main">CalorieAPP</string>
     <string name="package_name">com.lokalno.kalorije</string>
     <string name="custom_url_scheme">com.lokalno.kalorije</string>
 </resources>

@@ -1,6 +1,6 @@
 {
   "appId": "com.lokalno.kalorije",
-  "appName": "Kalorije",
+  "appName": "CalorieAPP",
   "webDir": "dist",
   "android": {
     "backgroundColor": "#12805c"
