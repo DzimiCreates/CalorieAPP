@@ -25,7 +25,7 @@ export function BulkView({ state, close }) {
     setEdits((p) => ({ ...p, [k]: { ...(p[k] || {}), [f]: v } }));
   };
 
-  const nChanged = Object.keys(edits).filter((k) => ['eaten', 'bike', 'weight'].some((f) => changed(k, f))).length;
+  const nChanged = Object.keys(edits).filter((k) => ['eaten', 'protein', 'bike', 'weight'].some((f) => changed(k, f))).length;
 
   async function save() {
     const out = {};
@@ -36,7 +36,7 @@ export function BulkView({ state, close }) {
         if (!changed(k, f)) continue;
         if (raw.trim() === '') { patch[f] = null; if (f === 'weight') patch.wtime = null; continue; }
         const v = parseNum(raw);
-        const ok = isNum(v) && (f === 'weight' ? v >= 25 && v <= 400 : v >= 0 && v <= (f === 'bike' ? 6000 : 15000));
+        const ok = isNum(v) && (f === 'weight' ? v >= 25 && v <= 400 : v >= 0 && v <= (f === 'bike' ? 6000 : f === 'protein' ? 600 : 15000));
         if (!ok) { errs.push(`${parseKey(k).getDate()}. — ${raw}`); continue; }
         patch[f] = f === 'weight' ? Math.round(v * 100) / 100 : Math.round(v);
       }
@@ -57,13 +57,14 @@ export function BulkView({ state, close }) {
     <div class="card">
       <p class="small muted" style="margin-top:0">Upiši vrednosti za dane u mesecu. Prazno polje = nema podatka. Promenjena polja su označena; sačuvaj na dnu.</p>
       <div class="tablewrap bulk"><table>
-        <thead><tr><th>Dan</th><th>Uneto kcal</th><th>Bicikl kcal</th><th>Težina kg</th></tr></thead>
+        <thead><tr><th>Dan</th><th>Uneto kcal</th><th>Prot. g</th><th>Bicikl kcal</th><th>Težina kg</th></tr></thead>
         <tbody>
           ${keys.map((k) => {
             const wd = weekday(k);
             return html`<tr class=${wd === 0 || wd === 6 ? 'weekend' : ''}>
               <td>${parseKey(k).getDate()}. ${WEEKDAYS_SHORT[wd]}</td>
               <td><input inputmode="numeric" class=${changed(k, 'eaten') ? 'changed' : ''} value=${val(k, 'eaten')} onInput=${onEdit(k, 'eaten')} /></td>
+              <td><input inputmode="numeric" class=${changed(k, 'protein') ? 'changed' : ''} value=${val(k, 'protein')} onInput=${onEdit(k, 'protein')} /></td>
               <td><input inputmode="numeric" class=${changed(k, 'bike') ? 'changed' : ''} value=${val(k, 'bike')} onInput=${onEdit(k, 'bike')} /></td>
               <td><input inputmode="decimal" class=${changed(k, 'weight') ? 'changed' : ''} value=${val(k, 'weight')} onInput=${onEdit(k, 'weight')} /></td>
             </tr>`;

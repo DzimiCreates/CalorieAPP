@@ -112,9 +112,13 @@ export function contextText(state, date, maint) {
   if (isNum(e.eaten)) {
     parts.push(`Za taj dan je već upisano ${fmtKcal(e.eaten)} kcal hrane${meals.length ? ` (obroci: ${meals.map((m) => `${m.title} ${fmtKcal(m.kcal)}`).join(', ')})` : ''}.`);
   } else parts.push('Za taj dan još nije upisana hrana.');
+  if (isNum(e.protein)) parts.push(`Proteini do sada: ${e.protein} g.`);
   if (isNum(e.bike)) parts.push(`Bicikl: ${fmtKcal(e.bike)} kcal.`);
   if (isNum(maint)) parts.push(`Procenjena dnevna potrošnja bez bicikla (iz istorije korisnika): ~${fmtKcal(maint)} kcal.`);
   if (isNum(state.settings.goalWeight)) parts.push(`Ciljna težina: ${state.settings.goalWeight} kg.`);
+  const pt = state.settings.proteinTarget ?? 1.6;
+  const lastW = Object.keys(state.days).sort().reverse().map((k) => state.days[k].weight).find(isNum);
+  parts.push(`Cilj proteina: ${pt} g/kg${isNum(lastW) ? ` (≈ ${Math.round(pt * lastW)} g/dan pri težini ${lastW} kg)` : ''}.`);
   return `[Kontekst aplikacije — ${parts.join(' ')}]`;
 }
 

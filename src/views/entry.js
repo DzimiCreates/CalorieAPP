@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { setDay, removeMeal, getState } from '../store.js';
 import { addDays, todayKey, entryDayKey, fmtLong, relativeLabel, nowTime, fmtShort, WEEKDAYS_SHORT, weekday, DAY_START_HOUR } from '../dates.js';
-import { isNum, parseNum, fmtKcal, fmtKg, fmtKg2 } from '../format.js';
+import { isNum, parseNum, fmtKcal, fmtKg, fmtKg2, fmtNum } from '../format.js';
 import { netOf, trendAt } from '../analysis.js';
 import { Icon, toast, weightDeltaClass } from '../ui.js';
 
@@ -74,15 +74,22 @@ function WeightCard({ date, entry, prevW, compact }) {
 
 function EatenCard({ date, entry, openChat }) {
   const [v, setV] = useState(str(entry.eaten));
+  const [p, setP] = useState(str(entry.protein));
   async function save() {
     const e = parseNum(v);
     if (!isNum(e) || e < 0 || e > 15000) return toast('Unesi ispravan broj kalorija');
-    await setDay(date, { eaten: Math.round(e) });
-    toast(`Sačuvano: ${fmtKcal(e)} kcal`);
+    const pr = parseNum(p);
+    if (p.trim() && (!isNum(pr) || pr < 0 || pr > 600)) return toast('Proteini nisu ispravni');
+    await setDay(date, { eaten: Math.round(e), protein: isNum(pr) ? Math.round(pr) : null });
+    toast(`Sačuvano: ${fmtKcal(e)} kcal${isNum(pr) ? ` · ${Math.round(pr)} g proteina` : ''}`);
   }
   return html`<div class="card">
     <h2>${Icon.food()} Uneto danas</h2>
-    <${NumField} label="Ukupno pojedeno i popijeno" unit="kcal" value=${v} placeholder="0" onInput=${setV} />
+    <div class="grid2">
+      <${NumField} label="Kalorije" unit="kcal" value=${v} placeholder="0" onInput=${setV} />
+      <${NumField} label="Proteini (opciono)" unit="g" value=${p} placeholder="0" onInput=${setP} />
+    </div>
+    <div class="mt"></div>
     <button class="btn block" disabled=${!v.trim()} onClick=${save}>Sačuvaj kalorije</button>
     <button class="btn small secondary block mt" onClick=${openChat}>${Icon.chat()} Opiši ili slikaj obrok Claude-u</button>
   </div>`;
@@ -108,15 +115,16 @@ function BikeCard({ date, entry }) {
 function CaloriesCard({ date, entry, openChat }) {
   const [f, setF] = useState({});
   const [add, setAdd] = useState('');
-  useEffect(() => setF({ eaten: str(entry.eaten), bike: str(entry.bike), note: entry.note || '' }), [date]);
+  useEffect(() => setF({ eaten: str(entry.eaten), protein: str(entry.protein), bike: str(entry.bike), note: entry.note || '' }), [date]);
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
-  const dirty = (f.eaten ?? '') !== str(entry.eaten) || (f.bike ?? '') !== str(entry.bike) || (f.note ?? '') !== (entry.note || '');
+  const dirty = (f.eaten ?? '') !== str(entry.eaten) || (f.protein ?? '') !== str(entry.protein) || (f.bike ?? '') !== str(entry.bike) || (f.note ?? '') !== (entry.note || '');
 
   async function save() {
-    const e = parseNum(f.eaten), b = parseNum(f.bike);
+    const e = parseNum(f.eaten), b = parseNum(f.bike), pr = parseNum(f.protein);
     if (f.eaten && (!isNum(e) || e < 0 || e > 15000)) return toast('Unete kalorije nisu ispravne');
+    if (f.protein && (!isNum(pr) || pr < 0 || pr > 600)) return toast('Proteini nisu ispravni');
     if (f.bike && (!isNum(b) || b < 0 || b > 6000)) return toast('Kalorije sa bicikla nisu ispravne');
-    await setDay(date, { eaten: isNum(e) ? Math.round(e) : null, bike: isNum(b) ? Math.round(b) : null, note: f.note?.trim() || null });
+    await setDay(date, { eaten: isNum(e) ? Math.round(e) : null, protein: isNum(pr) ? Math.round(pr) : null, bike: isNum(b) ? Math.round(b) : null, note: f.note?.trim() || null });
     toast('Sačuvano ✓');
   }
 
@@ -124,7 +132,7 @@ function CaloriesCard({ date, entry, openChat }) {
     if (!confirm(`Ukloniti obrok „${m.title}” (${fmtKcal(m.kcal)} kcal)? Oduzeće se od ukupnog unosa.`)) return;
     await removeMeal(date, m.id);
     const e2 = getState().days[date] || {};
-    setF((p) => ({ ...p, eaten: str(e2.eaten) }));
+    setF((p) => ({ ...p, eaten: str(e2.eaten), protein: str(e2.protein) }));
     toast(`Uklonjeno −${fmtKcal(m.kcal)} kcal`);
   }
 
@@ -140,7 +148,10 @@ function CaloriesCard({ date, entry, openChat }) {
 
   return html`<div class="card">
     <h2>${Icon.food()} Kalorije ${isNum(entry.eaten) && isNum(entry.bike) ? html`<span class="sub">✓ uneto</span>` : null}</h2>
-    <${NumField} label="Uneto (hrana i piće)" unit="kcal" value=${f.eaten ?? ''} placeholder="0" onInput=${set('eaten')} />
+    <div class="grid2">
+      <${NumField} label="Uneto (hrana i piće)" unit="kcal" value=${f.eaten ?? ''} placeholder="0" onInput=${set('eaten')} />
+      <${NumField} label="Proteini" unit="g" value=${f.protein ?? ''} placeholder="0" onInput=${set('protein')} />
+    </div>
     <div class="addrow">
       <input type="text" inputmode="numeric" placeholder="Dodaj obrok, npr. 450" value=${add} onInput=${(e) => setAdd(e.currentTarget.value)}
         onKeyDown=${(e) => e.key === 'Enter' && quickAdd()} />
@@ -169,6 +180,10 @@ function CaloriesCard({ date, entry, openChat }) {
 
 function DaySummary({ entry, maint, prevW, tr, goalUp }) {
   const net = netOf(entry);
+  const wRef = isNum(tr) ? tr : isNum(entry.weight) ? entry.weight : prevW?.w;
+  const protLine = isNum(entry.protein)
+    ? `Proteini: ${entry.protein} g${isNum(wRef) ? ` (${fmtNum(entry.protein / wRef, 1)} g/kg)` : ''}${isNum(entry.eaten) && entry.eaten > 0 ? ` · ${Math.round((entry.protein * 4 * 100) / entry.eaten)}% kalorija` : ''}.`
+    : '';
   const dW = isNum(entry.weight) && prevW ? entry.weight - prevW.w : null;
   const balance = isNum(net) && isNum(maint) ? net - maint : null;
   return html`<div class="summary">
@@ -176,7 +191,7 @@ function DaySummary({ entry, maint, prevW, tr, goalUp }) {
     <div><div class="v num ${balance === null ? '' : balance > 0 ? 'up-bad' : 'down-good'}">${balance === null ? '–' : fmtKcal(balance, { sign: true })}</div><div class="l">${balance === null ? 'bilans' : balance > 0 ? 'višak (procena)' : 'manjak (procena)'}</div></div>
     <div><div class="v num ${weightDeltaClass(dW, goalUp)}">${dW === null ? '–' : fmtKg(dW, { sign: true })}</div><div class="l">kg vs ${prevW ? fmtShort(prevW.k) : 'preth.'}</div></div>
   </div>
-  ${isNum(tr) ? html`<p class="note">Trend težine: ${fmtKg2(tr)} kg.${isNum(maint) ? ` Procenjena potrošnja bez bicikla: ${fmtKcal(maint)} kcal.` : ''}</p>` : null}`;
+  ${isNum(tr) || protLine ? html`<p class="note">${protLine} ${isNum(tr) ? `Trend težine: ${fmtKg2(tr)} kg.` : ''}${isNum(maint) ? ` Procenjena potrošnja bez bicikla: ${fmtKcal(maint)} kcal.` : ''}</p>` : null}`;
 }
 
 // ---------- ekran ----------
@@ -218,7 +233,7 @@ export function EntryView({ state, model, maint, date, setDate, openBulk, openCh
   if (compact) {
     const doneBits = [
       has.weight && `težina ${fmtKg(entry.weight)} kg${entry.wtime ? ` (${entry.wtime})` : ''}`,
-      has.eaten && `uneto ${fmtKcal(entry.eaten)} kcal`,
+      has.eaten && `uneto ${fmtKcal(entry.eaten)} kcal${isNum(entry.protein) ? ` (${entry.protein} g proteina)` : ''}`,
       has.bike && `bicikl ${fmtKcal(entry.bike)} kcal`,
     ].filter(Boolean);
     return html`

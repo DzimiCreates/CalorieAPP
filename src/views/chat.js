@@ -68,7 +68,7 @@ function MealCard({ meal, date, item, idx, lastAdded, dayMeals }) {
   async function add(replaceId) {
     const id = await addMeal(date, meal, replaceId);
     updateChat(date, (c) => ({ ...c, view: c.view.map((v, i) => (i === idx ? { ...v, addedId: id } : v)) }));
-    toast(replaceId ? `Zamenjeno: ${meal.title} (${fmtKcal(meal.kcal)} kcal)` : `Dodato: +${fmtKcal(meal.kcal)} kcal`);
+    toast(replaceId ? `Zamenjeno: ${meal.title} (${fmtKcal(meal.kcal)} kcal)` : `Dodato: +${fmtKcal(meal.kcal)} kcal${isNum(meal.p) ? `, +${meal.p} g proteina` : ''}`);
   }
   return html`<div class="meal">
     <div class="meal-head"><strong>${meal.title}</strong><span class="num">${fmtKcal(meal.kcal)} kcal</span></div>

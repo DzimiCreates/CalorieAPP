@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   weightTime: '10:00',
   kcalPerKg: 7700,
   goalWeight: null,
+  proteinTarget: 1.6, // g po kg telesne težine dnevno
   sex: null,
 };
 
@@ -71,7 +72,7 @@ async function persist() {
   return saveChain;
 }
 
-const FIELDS = ['eaten', 'bike', 'weight', 'wtime', 'note', 'meals'];
+const FIELDS = ['eaten', 'protein', 'bike', 'weight', 'wtime', 'note', 'meals'];
 
 function cleanEntry(e) {
   const out = {};
@@ -123,14 +124,18 @@ export async function setMany(entries, mode = 'merge') {
 }
 
 // Obrok iz razgovora sa Claude-om: dodaje se u listu obroka dana i sabira u ukupan unos
+// (proteini obroka "p" se sabiraju u dnevne proteine)
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export async function addMeal(key, meal, replaceId = null) {
   const e = state.days[key] || {};
   let meals = [...(e.meals || [])];
-  let eaten = typeof e.eaten === 'number' ? e.eaten : 0;
+  let eaten = num(e.eaten) ?? 0;
+  let protein = num(e.protein);
   if (replaceId) {
     const old = meals.find((m) => m.id === replaceId);
     if (old) {
       eaten -= old.kcal;
+      if (protein !== null && num(old.p) !== null) protein -= old.p;
       meals = meals.filter((m) => m.id !== replaceId);
     }
   }
@@ -138,7 +143,9 @@ export async function addMeal(key, meal, replaceId = null) {
   const id = 'm' + d.getTime().toString(36);
   const entry = { id, t: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, ...meal };
   meals.push(entry);
-  await setDay(key, { meals, eaten: Math.max(0, Math.round(eaten + meal.kcal)) });
+  const patch = { meals, eaten: Math.max(0, Math.round(eaten + meal.kcal)) };
+  if (num(meal.p) !== null) patch.protein = Math.max(0, Math.round((protein ?? 0) + meal.p));
+  await setDay(key, patch);
   return id;
 }
 
@@ -148,7 +155,12 @@ export async function removeMeal(key, id) {
   if (!meal) return;
   const meals = e.meals.filter((m) => m.id !== id);
   const eaten = typeof e.eaten === 'number' ? Math.max(0, Math.round(e.eaten - meal.kcal)) : null;
-  await setDay(key, { meals: meals.length ? meals : null, eaten: eaten || (meals.length ? eaten : null) });
+  const patch = { meals: meals.length ? meals : null, eaten: eaten || (meals.length ? eaten : null) };
+  if (num(e.protein) !== null && num(meal.p) !== null) {
+    const pr = Math.max(0, Math.round(e.protein - meal.p));
+    patch.protein = pr || (meals.length ? pr : null);
+  }
+  await setDay(key, patch);
 }
 
 export async function setSettings(patch) {

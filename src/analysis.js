@@ -4,7 +4,7 @@ import {
   addDays, diffDays, weekday, weekStart, monthStart, monthEnd, addMonths, todayKey, timeToHours,
   fmtMedium, fmtWeekRange, fmtMonth, WEEKDAYS, WEEKDAYS_SHORT, WEEKDAYS_INSTR,
 } from './dates.js';
-import { isNum, fmtKcal, fmtKg, fmtKg2, fmtPct, fmtHour, daysWord } from './format.js';
+import { isNum, fmtKcal, fmtKg, fmtKg2, fmtPct, fmtHour, daysWord, fmtNum } from './format.js';
 
 // ---------- statistika ----------
 
@@ -124,6 +124,17 @@ export function trendAt(model, key) {
   return isNum(v) ? v : null;
 }
 
+// Težina za preračun g/kg: trend tog dana, inače izmerena težina, inače najbliži trend
+export function weightRef(model, key) {
+  const t = trendAt(model, key);
+  if (isNum(t)) return t;
+  const w = model.days[key]?.weight;
+  if (isNum(w)) return w;
+  if (model.trendFirst && key < model.trendFirst) return trendAt(model, model.trendFirst);
+  if (model.trendLast && key > model.trendLast) return trendAt(model, model.trendLast);
+  return null;
+}
+
 // Statistika za period [start, end] (uključivo).
 // Promena težine se meri od jutra prvog dana do jutra posle poslednjeg dana
 // (jutarnja težina odražava unos prethodnog dana).
@@ -132,10 +143,18 @@ export function periodStats(model, start, end) {
   const s = {
     start, end, nDays: diffDays(start, end) + 1, nEaten: 0, nBike: 0, nWeight: 0, nRide: 0,
     sumEaten: 0, sumBike: 0, sumNet: 0, weights: [],
+    nProtein: 0, sumProtein: 0, nPerKg: 0, sumPerKg: 0, nTargetHit: 0, nPShare: 0, sumPShare: 0,
   };
+  const target = model.settings?.proteinTarget ?? 1.6;
   for (let k = start; k <= end; k = addDays(k, 1)) {
     const e = days[k];
     if (!e) continue;
+    if (isNum(e.protein)) {
+      s.nProtein++; s.sumProtein += e.protein;
+      const wRef = weightRef(model, k);
+      if (isNum(wRef)) { const pk = e.protein / wRef; s.nPerKg++; s.sumPerKg += pk; if (pk >= target - 1e-9) s.nTargetHit++; }
+      if (isNum(e.eaten) && e.eaten > 0) { s.nPShare++; s.sumPShare += (e.protein * 4) / e.eaten; }
+    }
     if (isNum(e.eaten)) { s.nEaten++; s.sumEaten += e.eaten; s.sumNet += netOf(e); }
     if (isNum(e.bike)) { s.nBike++; s.sumBike += e.bike; if (e.bike > 0) s.nRide++; }
     if (isNum(e.weight)) { s.nWeight++; s.weights.push(e.weight); }
@@ -143,6 +162,10 @@ export function periodStats(model, start, end) {
   s.avgEaten = s.nEaten ? s.sumEaten / s.nEaten : null;
   s.avgBike = s.nBike ? s.sumBike / s.nBike : null;
   s.avgNet = s.nEaten ? s.sumNet / s.nEaten : null;
+  s.avgProtein = s.nProtein ? s.sumProtein / s.nProtein : null;
+  s.avgProteinPerKg = s.nPerKg ? s.sumPerKg / s.nPerKg : null;
+  s.proteinPct = s.nPShare ? s.sumPShare / s.nPShare : null;
+  s.proteinHitRate = s.nPerKg ? s.nTargetHit / s.nPerKg : null;
   s.avgWeight = mean(s.weights);
   s.minWeight = s.weights.length ? Math.min(...s.weights) : null;
   s.maxWeight = s.weights.length ? Math.max(...s.weights) : null;
@@ -258,6 +281,7 @@ export function trendSegments(model, threshold = 0.5) {
       start, end, span, change, type,
       ratePerWeek: span ? (change / span) * 7 : 0,
       avgEaten: st?.avgEaten, avgBike: st?.avgBike, avgNet: st?.avgNet, nEaten: st?.nEaten || 0,
+      avgProtein: st?.avgProtein, avgProteinPerKg: st?.avgProteinPerKg, nProtein: st?.nProtein || 0,
       maintenance: st && st.nEaten >= span * 0.6 && span >= 7 ? st.avgNet - (change * model.kcalPerKg) / span : null,
       ongoing: j === vals.length - 1,
     });
@@ -279,6 +303,7 @@ function insightOverview(model) {
   lines.push(`Podaci od ${fmtMedium(model.first)} do ${fmtMedium(model.last)} (${daysWord(totalDays)}).`);
   lines.push(`Unos kalorija zabeležen za ${all.nEaten} dana, bicikl za ${all.nBike}, težina za ${all.nWeight}.`);
   if (isNum(all.avgEaten)) lines.push(`Prosečno uneto: ${fmtKcal(all.avgEaten)} kcal/dan, bicikl: ${fmtKcal(all.avgBike)} kcal/dan, neto: ${fmtKcal(all.avgNet)} kcal/dan.`);
+  if (isNum(all.avgProtein)) lines.push(`Proteini: prosečno ${Math.round(all.avgProtein)} g/dan${isNum(all.avgProteinPerKg) ? ` (${fmtNum(all.avgProteinPerKg, 1)} g/kg)` : ''}, zabeleženo za ${all.nProtein} dana.`);
   if (isNum(all.change)) {
     lines.push(`Promena težine (po trendu): ${fmtKg(all.change, { sign: true })} kg — od ${fmtKg(all.trendStart)} do ${fmtKg(all.trendEnd)} kg.`);
   }
@@ -383,6 +408,62 @@ function insightSegments(model) {
     note: 'Periodi su određeni po trendu težine (promene veće od 0,5 kg). „vs prosek” = neto unos u odnosu na tvoj ukupni prosek.',
     table: { head: ['Period', 'Promena', 'kg/ned.', 'Uneto', 'Bicikl', 'vs prosek'], rows },
     segments: segs,
+  };
+}
+
+function insightProtein(model) {
+  const title = 'Proteini';
+  const days = model.keys.filter((k) => isNum(model.days[k].protein));
+  if (days.length < 7) return { id: 'protein', title, need: `Potrebno je bar 7 dana sa unetim proteinima (sada ${days.length}).` };
+  const target = model.settings?.proteinTarget ?? 1.6;
+  const all = periodStats(model, days[0], days[days.length - 1]);
+  const lines = [];
+  lines.push(`Prosečno ${Math.round(all.avgProtein)} g proteina dnevno${isNum(all.avgProteinPerKg) ? ` = ${fmtNum(all.avgProteinPerKg, 1)} g po kg telesne težine` : ''}${isNum(all.proteinPct) ? `, ${fmtPct(all.proteinPct)} kalorija dolazi iz proteina` : ''}.`);
+  const last = periodStats(model, addDays(days[days.length - 1], -29), days[days.length - 1]);
+  if (last.nProtein >= 7 && all.nProtein > last.nProtein + 7 && isNum(last.avgProteinPerKg) && isNum(all.avgProteinPerKg)) {
+    lines.push(`Poslednjih 30 dana: ${Math.round(last.avgProtein)} g/dan (${fmtNum(last.avgProteinPerKg, 1)} g/kg).`);
+  }
+  const wNow = weightRef(model, model.trendLast || days[days.length - 1]);
+  if (isNum(all.proteinHitRate)) {
+    lines.push(`Cilj ${fmtNum(target, 1)} g/kg${isNum(wNow) ? ` (≈ ${Math.round(target * wNow)} g/dan pri sadašnjoj težini)` : ''} dostignut u ${fmtPct(all.proteinHitRate)} dana.`);
+  }
+  // sitost: dani sa najviše vs najmanje proteina
+  let table = null;
+  const pairs = days.map((k) => model.days[k]).filter((e) => isNum(e.eaten) && e.eaten > 0).map((e) => ({ p: e.protein, e: e.eaten, other: e.eaten - e.protein * 4 }));
+  if (pairs.length >= 21) {
+    const sorted = pairs.slice().sort((a, b) => a.p - b.p);
+    const third = Math.floor(sorted.length / 3);
+    const groups = [
+      { name: `≤ ${sorted[third - 1].p} g`, g: sorted.slice(0, third) },
+      { name: 'srednje', g: sorted.slice(third, sorted.length - third) },
+      { name: `≥ ${sorted[sorted.length - third].p} g`, g: sorted.slice(sorted.length - third) },
+    ];
+    const lo = groups[0], hi = groups[2];
+    const dOther = mean(hi.g.map((x) => x.other)) - mean(lo.g.map((x) => x.other));
+    const dTotal = mean(hi.g.map((x) => x.e)) - mean(lo.g.map((x) => x.e));
+    if (dOther < -100) lines.push(`U danima sa najviše proteina od ostale hrane uneseš ${fmtKcal(-dOther)} kcal manje nego u danima sa najmanje proteina — proteini te zasićuju i potiskuju ostalo (ukupno ${fmtKcal(dTotal, { sign: true })} kcal).`);
+    else if (dOther > 100) lines.push(`Dani sa najviše proteina su kod tebe i dani većeg unosa uopšte: i od ostale hrane uneseš ${fmtKcal(dOther)} kcal više (ukupno ${fmtKcal(dTotal, { sign: true })} kcal). Više proteina tu ne smanjuje ostatak obroka.`);
+    else lines.push(`Količina proteina ne menja mnogo koliko pojedeš ostale hrane (razlika ${fmtKcal(dOther, { sign: true })} kcal) — ukupna razlika u kalorijama dolazi uglavnom od samih proteina.`);
+    table = {
+      head: ['Proteini', 'Dana', 'Uneto', 'Bez prot.'],
+      rows: groups.map((gr) => [gr.name, String(gr.g.length), fmtKcal(mean(gr.g.map((x) => x.e))), fmtKcal(mean(gr.g.map((x) => x.other)))]),
+    };
+  }
+  // periodi gojenja vs mršavljenja
+  const segs = trendSegments(model, 0.5).filter((x) => x.nProtein >= 5);
+  const gain = segs.filter((x) => x.type === 'gain'), loss = segs.filter((x) => x.type === 'loss');
+  if (gain.length && loss.length) {
+    const g = mean(gain.map((x) => x.avgProteinPerKg)), l = mean(loss.map((x) => x.avgProteinPerKg));
+    const gg = mean(gain.map((x) => x.avgProtein)), lg = mean(loss.map((x) => x.avgProtein));
+    lines.push(`U periodima mršavljenja: ${Math.round(lg)} g/dan${isNum(l) ? ` (${fmtNum(l, 1)} g/kg)` : ''}; u periodima gojenja: ${Math.round(gg)} g/dan${isNum(g) ? ` (${fmtNum(g, 1)} g/kg)` : ''}.`);
+  }
+  if (isNum(all.avgProteinPerKg) && all.avgProteinPerKg < target - 0.2) {
+    lines.push(`Prosek je ispod cilja — dovoljno proteina pri mršavljenju pomaže da se gubi mast, a ne mišići.`);
+  }
+  return {
+    id: 'protein', title, lines, table,
+    level: isNum(all.proteinHitRate) && all.proteinHitRate >= 0.7 ? 'good' : 'info',
+    note: 'g/kg se računa prema trendu težine tog dana. „Bez prot.” = kalorije iz ostale hrane (ukupno − proteini × 4).',
   };
 }
 
@@ -561,7 +642,7 @@ function insightConsistency(model) {
 
 export function buildInsights(model) {
   if (model.empty) return [];
-  const fns = [insightTrend, insightMaintenance, insightSegments, insightWeeklyRelation, insightNextMorning, insightWeighTime, insightWeekdays, insightBike, insightConsistency, insightOverview];
+  const fns = [insightTrend, insightMaintenance, insightSegments, insightProtein, insightWeeklyRelation, insightNextMorning, insightWeighTime, insightWeekdays, insightBike, insightConsistency, insightOverview];
   const out = [];
   for (const f of fns) {
     try {

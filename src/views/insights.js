@@ -5,7 +5,7 @@ import { ChartBox, scatterConfig } from '../charts.js';
 import { Table } from '../ui.js';
 
 const ICONS = {
-  trend: '📈', maint: '🔥', segments: '⚖️', relation: '🔗', nextday: '🌅', wtime: '⏰', weekdays: '📅', bike: '🚴', consistency: '✅', overview: '📋',
+  trend: '📈', maint: '🔥', segments: '⚖️', protein: '🥩', relation: '🔗', nextday: '🌅', wtime: '⏰', weekdays: '📅', bike: '🚴', consistency: '✅', overview: '📋',
 };
 
 function InsightCard({ ins }) {

@@ -8,12 +8,12 @@ import { parseNum, isNum } from './format.js';
 // ---------- izvoz ----------
 
 export function toCsv(days) {
-  const head = 'datum;uneto_kcal;bicikl_kcal;tezina_kg;vreme_merenja;napomena';
+  const head = 'datum;uneto_kcal;proteini_g;bicikl_kcal;tezina_kg;vreme_merenja;napomena';
   const rows = Object.keys(days).sort().map((k) => {
     const e = days[k];
     const w = isNum(e.weight) ? String(e.weight).replace('.', ',') : '';
     const note = (e.note || '').replace(/[;\n\r]/g, ' ');
-    return [k, isNum(e.eaten) ? e.eaten : '', isNum(e.bike) ? e.bike : '', w, e.wtime || '', note].join(';');
+    return [k, isNum(e.eaten) ? e.eaten : '', isNum(e.protein) ? e.protein : '', isNum(e.bike) ? e.bike : '', w, e.wtime || '', note].join(';');
   });
   return [head, ...rows].join('\n') + '\n';
 }
@@ -49,9 +49,22 @@ export const backupName = (ext) => `calorieapp-${todayKey()}.${ext}`;
 
 // ---------- uvoz ----------
 
+// Polja koja mogu da se uvezu (redosled = podrazumevani redosled kolona kada tabela nema zaglavlje)
+export const IMPORT_FIELDS = [
+  ['date', 'datum'],
+  ['eaten', 'uneto kcal'],
+  ['protein', 'proteini g'],
+  ['bike', 'bicikl kcal'],
+  ['weight', 'težina kg'],
+  ['time', 'vreme merenja'],
+  ['note', 'napomena'],
+];
+
+// Prepoznavanje kolona po zaglavlju (redosled provere je bitan)
 const COLS = [
   ['date', /^(dat|date|dan$|day)/i],
   ['time', /(vreme|time|^sat)/i],
+  ['protein', /(prot|belan)/i],
   ['bike', /(bic|bajs|bike|cikl|potro|burn|trening|sport)/i],
   ['weight', /(tez|tež|weight|vaga|masa|^kg)/i],
   ['note', /(napom|note|bele|komentar)/i],
@@ -74,8 +87,9 @@ function normTime(t) {
   return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-// Vraća { entries: {datum: {...}}, count, errors: [], columns, json? }
-export function parseImport(text) {
+// Vraća { entries: {datum: {...}}, count, errors: [], map, ncols, header, sample, json? }
+// override: { polje: indeksKolone } — ručno izabrane kolone (ima prednost nad automatskim prepoznavanjem)
+export function parseImport(text, override = null) {
   text = (text || '').replace(/^﻿/, '').trim();
   if (!text) return { entries: {}, count: 0, errors: ['Prazan unos.'] };
 
@@ -92,24 +106,32 @@ export function parseImport(text) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   const delim = detectDelimiter(lines);
   const split = (l) => l.split(delim).map((c) => c.trim().replace(/^"|"$/g, ''));
+  const rowsAll = lines.map(split);
+  const ncols = Math.max(...rowsAll.slice(0, 20).map((r) => r.length));
 
-  let map = { date: 0, eaten: 1, bike: 2, weight: 3, time: 4, note: 5 };
-  let start = 0;
-  const first = split(lines[0]);
-  if (!parseFlexibleDate(first[0]) && first.some((c) => /[a-zšđčćž]/i.test(c))) {
-    map = {};
+  // zaglavlje?
+  const first = rowsAll[0];
+  const hasHeader = !parseFlexibleDate(first[0]) && first.some((c) => /[a-zšđčćž]/i.test(c));
+  const start = hasHeader ? 1 : 0;
+
+  let map = {};
+  if (override) {
+    map = { ...override };
+  } else if (hasHeader) {
     first.forEach((h, i) => {
       const hit = COLS.find(([key, re]) => !(key in map) && re.test(h));
       if (hit) map[hit[0]] = i;
     });
     if (!('date' in map)) map.date = 0;
-    start = 1;
+  } else {
+    IMPORT_FIELDS.forEach(([key], i) => { if (i < ncols) map[key] = i; });
   }
 
   const entries = {};
   const errors = [];
-  for (let li = start; li < lines.length; li++) {
-    const c = split(lines[li]);
+  if (!('date' in map)) errors.push('Nije izabrana kolona sa datumom.');
+  for (let li = start; li < rowsAll.length && 'date' in map; li++) {
+    const c = rowsAll[li];
     const key = parseFlexibleDate(c[map.date]);
     if (!key) {
       errors.push(`Red ${li + 1}: nepoznat datum „${c[map.date] ?? ''}”`);
@@ -118,9 +140,11 @@ export function parseImport(text) {
     const e = {};
     const get = (f) => (f in map ? c[map[f]] : undefined);
     const eaten = parseNum(get('eaten'));
+    const protein = parseNum(get('protein'));
     const bike = parseNum(get('bike'));
     const weight = parseNum(get('weight'));
     if (isNum(eaten)) { if (eaten >= 0 && eaten <= 15000) e.eaten = Math.round(eaten); else errors.push(`Red ${li + 1}: kalorije van opsega (${eaten})`); }
+    if (isNum(protein)) { if (protein >= 0 && protein <= 600) e.protein = Math.round(protein); else errors.push(`Red ${li + 1}: proteini van opsega (${protein})`); }
     if (isNum(bike)) { if (bike >= 0 && bike <= 6000) e.bike = Math.round(bike); else errors.push(`Red ${li + 1}: bicikl van opsega (${bike})`); }
     if (isNum(weight)) { if (weight >= 25 && weight <= 400) e.weight = Math.round(weight * 100) / 100; else errors.push(`Red ${li + 1}: težina van opsega (${weight})`); }
     const t = normTime(get('time'));
@@ -129,7 +153,9 @@ export function parseImport(text) {
     if (note) e.note = note.slice(0, 200);
     if (Object.keys(e).length) entries[key] = { ...(entries[key] || {}), ...e };
   }
-  const colNames = { date: 'datum', eaten: 'uneto', bike: 'bicikl', weight: 'težina', time: 'vreme', note: 'napomena' };
-  const columns = Object.entries(map).sort((a, b) => a[1] - b[1]).map(([k]) => colNames[k]);
-  return { entries, count: Object.keys(entries).length, errors, columns, delim };
+  return {
+    entries, count: Object.keys(entries).length, errors, map, ncols, delim,
+    header: hasHeader ? first : null,
+    sample: rowsAll.slice(start, start + 3),
+  };
 }

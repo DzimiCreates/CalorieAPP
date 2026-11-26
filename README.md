@@ -28,7 +28,7 @@ Potrebno: Android 7.0 ili noviji.
 ## Kako se koristi
 
 **Unos** (početni ekran)
-- Prikazuje samo ono što za tekući dan još nije uneto: jutarnju težinu, uneto (hrana) i bicikl.
+- Prikazuje samo ono što za tekući dan još nije uneto: jutarnju težinu, uneto (kalorije + opciono proteini) i bicikl.
   Svaki unos posle čuvanja nestaje do sutra u 06:00, a kad su uneta sva tri, ostaje samo „Sve je uneto za danas”.
 - Dan za unos počinje u 06:00 — kalorije upisane posle ponoći (do 06:00) idu za prethodni dan.
 - Vreme merenja težine se popunjava automatski (trenutno vreme); dodirom na polje može da se promeni
@@ -39,7 +39,7 @@ Potrebno: Android 7.0 ili noviji.
 
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude
 proceni kalorije po stavkama (+ proteini, UH, masti), a jednim dodirom se obrok dodaje u dnevni unos.
-Može da se ispravi („hleb je bio 3 parčeta” → „Zameni”), i može da se pita nešto („koliko još mogu danas?” —
+Proteini obroka se automatski dodaju u dnevne proteine. Može da se ispravi („hleb je bio 3 parčeta” → „Zameni”), i može da se pita nešto („koliko još mogu danas?” —
 Claude zna koliko je već uneto, bicikl i tvoju procenjenu potrošnju). Obroci se vide i na ekranu Unos,
 gde mogu da se obrišu (kalorije se tada oduzimaju).
 
@@ -56,7 +56,10 @@ nedeljama i po mesecima sa procenom potrošnje za svaki period.
 - uticaj vremena merenja na rezultat,
 - dani u nedelji (vikend vs radni dani, dan kad si najteži),
 - bicikl: koliko voziš i da li posle vožnje jedeš više,
-- doslednost unosa.
+- doslednost unosa,
+- proteini: prosek g/dan i g/kg, procenat kalorija iz proteina, koliko često dostižeš cilj (podrazumevano
+  1,6 g/kg, menja se u Podešavanjima → Ciljevi), da li u danima sa više proteina jedeš manje ostale hrane
+  (sitost) i koliko proteina unosiš u periodima mršavljenja naspram gojenja.
 
 Neto = uneto − bicikl. Promena težine se računa po trendu (lokalna regresija), a ne po pojedinačnim merenjima,
 jer dnevna merenja variraju ±0,5–1 kg zbog vode i hrane. Jutarnja težina se vezuje za unos prethodnog dana.
@@ -88,15 +91,17 @@ opis obroka (i slika) šalje se direktno sa telefona na Anthropic API.
 Podešavanja → **Uvoz starih podataka**: nalepi tabelu kopiranu iz Excel-a / Google Sheets ili izaberi CSV fajl.
 
 ```
-datum;uneto;bicikl;tezina;vreme
-01.10.2026;2350;420;84,6;07:30
-02.10.2026;2100;380;84,2;07:45
-03.10.2026;2480;0;;
+datum;kalorije;proteini;bicikl;tezina;vreme
+01.10.2026;2350;145;420;84,6;07:30
+02.10.2026;2100;160;380;84,2;07:45
+03.10.2026;2480;;0;;
 ```
 
+- Kolone se prepoznaju po zaglavlju (datum, kalorije, proteini, bicikl, težina, vreme, napomena). Ispod
+  pregleda prvih redova iznad svake kolone je padajući meni gde se ručno bira šta je ta kolona (ili „preskoči”).
+- Bez zaglavlja redosled je: datum, kalorije, proteini, bicikl, težina, vreme.
 - Separator: tab (kopirano iz tabele), `;` ili `,` (sa `,` koristi decimalnu tačku za težinu: `84.6`).
 - Datum: `01.10.2026`, `1.10.2026.`, `2026-10-01`…
-- Zaglavlje nije obavezno; bez njega redosled kolona je: datum, uneto, bicikl, težina, vreme.
 - Prazna polja se preskaču; postojeći dani se dopunjuju, ne brišu.
 
 ## Rezervna kopija

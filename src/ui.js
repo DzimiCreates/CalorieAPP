@@ -33,8 +33,8 @@ export function toast(msg, ms = 2200) {
   toastTimer = setTimeout(() => toastSignal.set(null), ms);
 }
 
-export function Tile({ label, value, unit, delta, deltaClass }) {
-  return html`<div class="tile">
+export function Tile({ label, value, unit, delta, deltaClass, wide }) {
+  return html`<div class=${'tile' + (wide ? ' wide' : '')}>
     <div class="lbl">${label}</div>
     <div class="val num">${value}${unit ? html`<small>${unit}</small>` : null}</div>
     ${delta ? html`<div class="delta ${deltaClass || 'muted'}">${delta}</div>` : null}

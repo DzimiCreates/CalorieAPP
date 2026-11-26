@@ -234,7 +234,7 @@ td.dim { color: var(--text-2); }
 .summary .v { font-size: 18px; font-weight: 650; }
 .summary .l { font-size: 12px; color: var(--text-2); }
 
-.bulk input { width: 100%; min-width: 62px; padding: 7px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); text-align: right; font-variant-numeric: tabular-nums; }
+.bulk input { width: 100%; min-width: 54px; padding: 7px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); text-align: right; font-variant-numeric: tabular-nums; }
 .bulk input.changed { border-color: var(--accent); background: var(--accent-soft); }
 .bulk td { padding: 3px 3px; }
 .bulk td:first-child { font-size: 12.5px; }
@@ -310,3 +310,13 @@ body.kb .composer { bottom: 0; }
 .done-card .summary { margin-top: 10px; }
 .done-line { margin: 10px 0 4px; }
 .linkbtn { border: 0; background: none; color: var(--text-2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; padding: 10px; cursor: pointer; }
+
+/* uvoz: izbor kolona */
+.colmap { margin: 8px -14px 0; }
+.colmap table { font-size: 12.5px; }
+.colmap th { text-align: left; padding: 4px 4px 6px; vertical-align: bottom; }
+.colmap th select { font-size: 12px; padding: 5px 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); max-width: 118px; }
+.colmap .hdr { margin-top: 3px; font-weight: 400; }
+.colmap td { text-align: left; padding: 5px 4px; }
+
+.tile.wide { grid-column: span 2; }

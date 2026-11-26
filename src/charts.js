@@ -88,6 +88,21 @@ export function caloriesConfig({ labels, eaten, bike, title }) {
   return { type: 'bar', data: { labels, datasets: [bar('Uneto', eaten, c.s1), bar('Bicikl', bike, c.s2)] }, options: o };
 }
 
+// Proteini po danu (g) sa linijom cilja (g/kg × težina)
+export function proteinConfig({ labels, protein, target, title }) {
+  const c = themeColors();
+  const o = baseOptions(c, { yTitle: title });
+  o.plugins.tooltip.callbacks = { label: (ctx) => `${ctx.dataset.label}: ${fmtTip(ctx.parsed.y, 'g')}` };
+  const datasets = [{
+    type: 'bar', label: 'Proteini', data: protein, backgroundColor: c.s3, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'start',
+    maxBarThickness: 24, categoryPercentage: labels.length > 40 ? 0.9 : 0.7, order: 2,
+  }];
+  if (target && target.some((v) => v !== null)) {
+    datasets.push({ type: 'line', label: 'Cilj', data: target, borderColor: c.text2, borderWidth: 2, pointRadius: 0, pointHoverRadius: 0, tension: 0.2, spanGaps: true, order: 1 });
+  }
+  return { type: 'bar', data: { labels, datasets }, options: o };
+}
+
 // Dnevni bilans u odnosu na procenjeno održavanje (+ višak / − manjak)
 export function balanceConfig({ labels, balance }) {
   const c = themeColors();

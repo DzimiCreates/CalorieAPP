@@ -1,7 +1,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { setSettings, setMany, replaceAll, clearAll, exportJson } from '../store.js';
-import { parseImport, toCsv, shareFile, saveToDocuments, backupName } from '../io.js';
+import { parseImport, toCsv, shareFile, saveToDocuments, backupName, IMPORT_FIELDS } from '../io.js';
 import { isNative, permissionState, requestPermission, sendTest, pendingCount, scheduleReminders } from '../reminders.js';
 import { isNum, parseNum, fmtKg } from '../format.js';
 import { fmtMedium } from '../dates.js';
@@ -84,28 +84,60 @@ function ClaudeCard() {
 
 function Goal({ state }) {
   const [g, setG] = useState(isNum(state.settings.goalWeight) ? String(state.settings.goalWeight).replace('.', ',') : '');
+  const [pt, setPt] = useState(String(state.settings.proteinTarget ?? 1.6).replace('.', ','));
   const save = () => {
     const v = parseNum(g);
     if (g && (!isNum(v) || v < 25 || v > 400)) return toast('Neispravna težina');
     setSettings({ goalWeight: isNum(v) ? v : null });
     toast(isNum(v) ? `Cilj: ${fmtKg(v)} kg` : 'Cilj uklonjen');
   };
+  const savePt = () => {
+    const v = parseNum(pt);
+    if (!isNum(v) || v < 0.5 || v > 3.5) return toast('Unesi broj između 0,5 i 3,5');
+    setSettings({ proteinTarget: Math.round(v * 10) / 10 });
+    toast(`Cilj proteina: ${String(Math.round(v * 10) / 10).replace('.', ',')} g/kg`);
+  };
   return html`<div class="card">
-    <h2>🎯 Ciljna težina</h2>
-    <div class="row">
-      <div class="inputwrap" style="flex:1">
-        <input class="txt" inputmode="decimal" placeholder="npr. 78" value=${g} onInput=${(e) => setG(e.currentTarget.value)} />
-        <span class="unit">kg</span>
+    <h2>🎯 Ciljevi</h2>
+    <div class="field">
+      <label>Ciljna težina</label>
+      <div class="row">
+        <div class="inputwrap" style="flex:1">
+          <input class="txt" inputmode="decimal" placeholder="npr. 78" value=${g} onInput=${(e) => setG(e.currentTarget.value)} />
+          <span class="unit">kg</span>
+        </div>
+        <button class="btn" onClick=${save}>Sačuvaj</button>
       </div>
-      <button class="btn" onClick=${save}>Sačuvaj</button>
+      <p class="note">Za projekciju („cilj dostižeš oko…”) i liniju na grafikonu težine.</p>
     </div>
-    <p class="note">Koristi se za projekciju („cilj dostižeš oko…”) i liniju na grafikonu težine.</p>
+    <div class="field" style="margin-bottom:0">
+      <label>Cilj proteina po kg telesne težine</label>
+      <div class="row">
+        <div class="inputwrap" style="flex:1">
+          <input class="txt" inputmode="decimal" value=${pt} onInput=${(e) => setPt(e.currentTarget.value)} />
+          <span class="unit">g/kg</span>
+        </div>
+        <button class="btn" onClick=${savePt}>Sačuvaj</button>
+      </div>
+      <p class="note">Česta preporuka uz trening i mršavljenje je 1,6–2,2 g/kg. Koristi se u zaključcima i na grafikonu proteina.</p>
+    </div>
   </div>`;
 }
 
 function Import({ state }) {
   const [text, setText] = useState('');
-  const parsed = text.trim() ? parseImport(text) : null;
+  const [override, setOverride] = useState(null);
+  useEffect(() => setOverride(null), [text]);
+  const parsed = text.trim() ? parseImport(text, override) : null;
+
+  // promena značenja jedne kolone (polje može biti dodeljeno samo jednoj koloni)
+  function setColumn(col, field) {
+    const m = { ...(parsed?.map || {}) };
+    for (const [f, i] of Object.entries(m)) if (i === col || f === field) delete m[f];
+    if (field !== 'skip') m[field] = col;
+    setOverride(m);
+  }
+  const fieldOfCol = (col) => Object.entries(parsed?.map || {}).find(([, i]) => i === col)?.[0] || 'skip';
 
   function onFile(e) {
     const file = e.currentTarget.files?.[0];
@@ -131,16 +163,27 @@ function Import({ state }) {
   const keys = parsed?.entries ? Object.keys(parsed.entries).sort() : [];
   return html`<div class="card">
     <h2>📥 Uvoz starih podataka</h2>
-    <p class="small muted" style="margin-top:0">Nalepi tabelu (npr. kopiranu iz Excel-a / Google Sheets) ili izaberi CSV fajl. Kolone: <b>datum; uneto; bicikl; težina; vreme</b>. Zaglavlje nije obavezno, prazna polja se preskaču, postojeći dani se dopunjuju.</p>
-    <textarea class="txt" placeholder=${'datum;uneto;bicikl;tezina;vreme\n01.10.2026;2350;420;84,6;07:30\n02.10.2026;2100;380;84,2;07:45'} value=${text} onInput=${(e) => setText(e.currentTarget.value)}></textarea>
+    <p class="small muted" style="margin-top:0">Nalepi tabelu (npr. kopiranu iz Excel-a / Google Sheets) ili izaberi CSV fajl. Kolone se prepoznaju po zaglavlju (datum, kalorije, proteini, bicikl, težina, vreme), a ispod možeš ručno da izabereš šta je koja kolona. Prazna polja se preskaču, postojeći dani se dopunjuju.</p>
+    <textarea class="txt" placeholder=${'datum;kalorije;proteini;bicikl;tezina;vreme\n01.10.2026;2350;145;420;84,6;07:30\n02.10.2026;2100;160;380;84,2;07:45'} value=${text} onInput=${(e) => setText(e.currentTarget.value)}></textarea>
     <div class="row wrap mt">
       <label class="btn small secondary" style="cursor:pointer">Izaberi fajl…<input type="file" accept=".csv,.txt,.tsv,.json,text/*,application/json" style="display:none" onChange=${onFile} /></label>
       ${text && html`<button class="btn small secondary" onClick=${() => setText('')}>Očisti</button>`}
     </div>
     ${parsed && html`<div class="mt small">
       ${parsed.count > 0
-        ? html`<p style="margin:0 0 6px">${parsed.json ? 'Rezervna kopija (JSON): ' : ''}Pronađeno <b>${parsed.count}</b> dana${keys.length ? ` (${fmtMedium(keys[0])} – ${fmtMedium(keys[keys.length - 1])})` : ''}.${parsed.columns ? html`<br /><span class="muted">Kolone: ${parsed.columns.join(', ')}</span>` : ''}</p>`
+        ? html`<p style="margin:0 0 6px">${parsed.json ? 'Rezervna kopija (JSON): ' : ''}Pronađeno <b>${parsed.count}</b> dana${keys.length ? ` (${fmtMedium(keys[0])} – ${fmtMedium(keys[keys.length - 1])})` : ''}.</p>`
         : html`<p style="margin:0 0 6px">Nije pronađen nijedan ispravan red.</p>`}
+      ${!parsed.json && parsed.ncols > 0 && html`<div class="tablewrap colmap"><table>
+        <thead><tr>${Array.from({ length: parsed.ncols }, (_, i) => html`<th>
+          <select value=${fieldOfCol(i)} onChange=${(e) => setColumn(i, e.currentTarget.value)}>
+            <option value="skip">— preskoči —</option>
+            ${IMPORT_FIELDS.map(([f, label]) => html`<option value=${f}>${label}</option>`)}
+          </select>
+          ${parsed.header && html`<div class="tiny muted hdr">${parsed.header[i] || ''}</div>`}
+        </th>`)}</tr></thead>
+        <tbody>${parsed.sample.map((r) => html`<tr>${Array.from({ length: parsed.ncols }, (_, i) => html`<td class=${fieldOfCol(i) === 'skip' ? 'dim' : ''}>${r[i] ?? ''}</td>`)}</tr>`)}</tbody>
+      </table></div>
+      <p class="note" style="margin-top:4px">Proveri prve redove: iznad svake kolone piše kako će biti uvezena.</p>`}
       ${parsed.errors.length > 0 && html`<details><summary>${parsed.errors.length} upozorenja</summary><div class="tiny muted">${parsed.errors.slice(0, 30).map((e) => html`<div>${e}</div>`)}</div></details>`}
       ${parsed.count > 0 && html`<button class="btn block mt" onClick=${doImport}>${parsed.json ? 'Vrati rezervnu kopiju' : `Uvezi ${parsed.count} dana`}</button>`}
     </div>`}
@@ -199,6 +242,6 @@ export function SettingsView({ state }) {
     <${Import} state=${state} />
     <${Export} state=${state} />
     <${Advanced} state=${state} />
-    <p class="note center">CalorieAPP v1.4 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
+    <p class="note center">CalorieAPP v1.5 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
   `;
 }

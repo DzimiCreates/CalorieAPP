@@ -4,9 +4,9 @@ import {
   addDays, todayKey, weekStart, monthStart, monthEnd, addMonths, daysInRange, fmtShort, fmtWeekRange, fmtMonth,
   WEEKDAYS_SHORT, weekday, MONTHS_SHORT, parseKey, diffDays,
 } from '../dates.js';
-import { isNum, fmtKcal, fmtKg, fmtKg2 } from '../format.js';
-import { periodStats, trendAt, netOf, weeklyRows, monthlyRows, mean } from '../analysis.js';
-import { ChartBox, weightConfig, caloriesConfig, balanceConfig } from '../charts.js';
+import { isNum, fmtKcal, fmtKg, fmtKg2, fmtNum, fmtPct } from '../format.js';
+import { periodStats, trendAt, netOf, weeklyRows, monthlyRows, mean, weightRef } from '../analysis.js';
+import { ChartBox, weightConfig, caloriesConfig, balanceConfig, proteinConfig } from '../charts.js';
 import { Icon, Tile, Table, weightDeltaClass } from '../ui.js';
 
 // Procena održavanja za period: 28-dnevni prozor koji se završava krajem perioda, inače globalna
@@ -31,6 +31,8 @@ function Tiles({ st, maint, goalUp, period }) {
     <${Tile} label=${`Promena težine (${period})`} value=${isNum(st.change) ? fmtKg(st.change, { sign: true }) : '–'} unit="kg"
       delta=${isNum(st.ratePerWeek) ? `${fmtKg2(st.ratePerWeek, { sign: true })} kg/nedeljno · trend` : st.nWeight ? `prosek ${fmtKg(st.avgWeight)} kg` : 'nema merenja'}
       deltaClass=${weightDeltaClass(st.change, goalUp)} />
+    ${st.nProtein > 0 && html`<${Tile} wide label="Prosečno proteini" value=${String(Math.round(st.avgProtein))} unit="g/dan"
+      delta=${[isNum(st.avgProteinPerKg) && `${fmtNum(st.avgProteinPerKg, 1)} g/kg`, isNum(st.proteinPct) && `${fmtPct(st.proteinPct)} kalorija`, isNum(st.proteinHitRate) && `cilj dostignut ${st.nTargetHit}/${st.nPerKg} dana`].filter(Boolean).join(' · ')} />`}
   </div>`;
 }
 
@@ -53,25 +55,31 @@ function PeriodView({ model, state, mode, anchor, setAnchor, maintNow, openDay }
     const eaten = keys.map((k) => (isNum(state.days[k]?.eaten) ? state.days[k].eaten : null));
     const bike = keys.map((k) => (isNum(state.days[k]?.bike) ? state.days[k].bike : null));
     const balance = keys.map((k) => { const n = netOf(state.days[k]); return isNum(n) && isNum(maint) ? n - maint : null; });
+    const protein = keys.map((k) => (isNum(state.days[k]?.protein) ? state.days[k].protein : null));
+    const pTarget = state.settings.proteinTarget ?? 1.6;
+    const target = keys.map((k) => { const w = weightRef(model, k); return isNum(w) ? Math.round(pTarget * w) : null; });
     return {
-      st, keys, maint,
+      st, keys, maint, hasProtein: protein.some(isNum),
+      pCfg: protein.some(isNum) ? proteinConfig({ labels, protein, target }) : null,
       wCfg: raw.some(isNum) ? weightConfig({ labels, raw, trend, goal: state.settings.goalWeight }) : null,
       cCfg: eaten.some(isNum) || bike.some(isNum) ? caloriesConfig({ labels, eaten, bike }) : null,
       bCfg: balance.some(isNum) ? balanceConfig({ labels, balance }) : null,
     };
   }, [model, start, mode]);
 
-  const { st, keys, maint } = data;
+  const { st, keys, maint, hasProtein } = data;
   const goalUp = isNum(state.settings.goalWeight) && isNum(st.trendEnd) && state.settings.goalWeight > st.trendEnd;
+  const dash = { v: '–', cls: 'dim' };
   const rows = keys.slice().reverse().map((k) => {
     const e = state.days[k] || {};
     const n = netOf(e);
     return [
       `${WEEKDAYS_SHORT[weekday(k)]} ${fmtShort(k)}`,
-      isNum(e.eaten) ? fmtKcal(e.eaten) : { v: '–', cls: 'dim' },
-      isNum(e.bike) ? fmtKcal(e.bike) : { v: '–', cls: 'dim' },
-      isNum(n) ? fmtKcal(n) : { v: '–', cls: 'dim' },
-      isNum(e.weight) ? fmtKg(e.weight) : { v: '–', cls: 'dim' },
+      isNum(e.eaten) ? fmtKcal(e.eaten) : dash,
+      ...(hasProtein ? [isNum(e.protein) ? String(e.protein) : dash] : []),
+      isNum(e.bike) ? fmtKcal(e.bike) : dash,
+      isNum(n) ? fmtKcal(n) : dash,
+      isNum(e.weight) ? fmtKg(e.weight) : dash,
     ];
   });
   const rk = keys.slice().reverse();
@@ -85,15 +93,16 @@ function PeriodView({ model, state, mode, anchor, setAnchor, maintNow, openDay }
     <${Tiles} st=${st} maint=${maint} goalUp=${goalUp} period=${mode === 'week' ? 'nedelja' : 'mesec'} />
     ${data.wCfg && html`<div class="card"><h2>Težina <span class="sub">kg · tačke = merenja</span></h2><${ChartBox} config=${data.wCfg} height=${200} label="Grafikon težine" /></div>`}
     ${data.cCfg && html`<div class="card"><h2>Kalorije <span class="sub">kcal po danu</span></h2><${ChartBox} config=${data.cCfg} height=${210} label="Grafikon kalorija" /></div>`}
+    ${data.pCfg && html`<div class="card"><h2>Proteini <span class="sub">g po danu · linija = cilj ${fmtNum(state.settings.proteinTarget ?? 1.6, 1)} g/kg</span></h2><${ChartBox} config=${data.pCfg} height=${190} label="Grafikon proteina" /></div>`}
     ${data.bCfg && html`<div class="card"><h2>Dnevni bilans <span class="sub">vs ~${fmtKcal(maint)} kcal potrošnje</span></h2>
       <${ChartBox} config=${data.bCfg} height=${170} label="Dnevni bilans kalorija" />
       <p class="note">Crveno = višak (neto unos iznad procenjene potrošnje), plavo = manjak. Potrošnja je procenjena iz tvojih podataka (bez bicikla).</p>
     </div>`}
     ${keys.length ? html`<div class="card"><h2>Po danima <span class="sub">dodirni red za izmenu</span></h2>
-      <${Table} head=${['Dan', 'Uneto', 'Bicikl', 'Neto', 'kg']} rows=${rows}
+      <${Table} head=${['Dan', 'Uneto', ...(hasProtein ? ['Prot.'] : []), 'Bicikl', 'Neto', 'kg']} rows=${rows}
         rowClass=${(i) => (rk[i] === today ? 'today' : '')}
         onRow=${(i) => openDay(rk[i])}
-        total=${['Prosek', fmtKcal(st.avgEaten), fmtKcal(st.avgBike), fmtKcal(st.avgNet), isNum(st.avgWeight) ? fmtKg(st.avgWeight) : '–']} />
+        total=${['Prosek', fmtKcal(st.avgEaten), ...(hasProtein ? [isNum(st.avgProtein) ? String(Math.round(st.avgProtein)) : '–'] : []), fmtKcal(st.avgBike), fmtKcal(st.avgNet), isNum(st.avgWeight) ? fmtKg(st.avgWeight) : '–']} />
     </div>` : html`<div class="empty">Nema podataka za ovaj period.</div>`}
   `;
 }
@@ -122,15 +131,24 @@ function AllView({ model, state, maintNow }) {
       bike: weeks.map((w) => w.avgBike),
       title: 'prosek/dan',
     }) : null;
-    return { st, maintAll, wCfg, cCfg, weeks, months };
+    const pTarget = state.settings.proteinTarget ?? 1.6;
+    const pCfg = weeks.some((w) => isNum(w.avgProtein)) ? proteinConfig({
+      labels: weeks.map((w) => fmtShort(w.start)),
+      protein: weeks.map((w) => (isNum(w.avgProtein) ? Math.round(w.avgProtein) : null)),
+      target: weeks.map((w) => { const ww = isNum(w.trendEnd) ? w.trendEnd : w.avgWeight; return isNum(ww) ? Math.round(pTarget * ww) : null; }),
+      title: 'prosek/dan',
+    }) : null;
+    return { st, maintAll, wCfg, cCfg, pCfg, weeks, months, hasProtein: st.nProtein > 0 };
   }, [model]);
 
   const { st, weeks, months } = data;
   const goalUp = isNum(state.settings.goalWeight) && isNum(st.trendEnd) && state.settings.goalWeight > st.trendEnd;
   const list = (tab === 'weeks' ? weeks : months).slice().reverse();
+  const hasProtein = data.hasProtein;
   const rows = list.map((r) => [
     tab === 'weeks' ? fmtShort(r.start) + ' –' : (() => { const d = parseKey(r.start); return `${MONTHS_SHORT[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; })(),
     fmtKcal(r.avgEaten),
+    ...(hasProtein ? [isNum(r.avgProtein) ? String(Math.round(r.avgProtein)) : { v: '–', cls: 'dim' }] : []),
     fmtKcal(r.avgBike),
     fmtKcal(r.avgNet),
     isNum(r.trendEnd) ? fmtKg(r.trendEnd) : isNum(r.avgWeight) ? fmtKg(r.avgWeight) : '–',
@@ -142,13 +160,14 @@ function AllView({ model, state, maintNow }) {
     <${Tiles} st=${st} maint=${data.maintAll} goalUp=${goalUp} period="ukupno" />
     ${data.wCfg && html`<div class="card"><h2>Težina kroz vreme <span class="sub">kg</span></h2><${ChartBox} config=${data.wCfg} height=${230} label="Težina kroz vreme" /></div>`}
     ${data.cCfg && html`<div class="card"><h2>Kalorije po nedeljama <span class="sub">prosek po danu</span></h2><${ChartBox} config=${data.cCfg} height=${210} label="Kalorije po nedeljama" /></div>`}
+    ${data.pCfg && html`<div class="card"><h2>Proteini po nedeljama <span class="sub">g/dan · linija = cilj</span></h2><${ChartBox} config=${data.pCfg} height=${190} label="Proteini po nedeljama" /></div>`}
     <div class="card">
       <div class="seg" style="margin-bottom:10px">
         <button class=${tab === 'weeks' ? 'active' : ''} onClick=${() => setTab('weeks')}>Po nedeljama</button>
         <button class=${tab === 'months' ? 'active' : ''} onClick=${() => setTab('months')}>Po mesecima</button>
       </div>
-      <${Table} head=${[tab === 'weeks' ? 'Nedelja' : 'Mesec', 'Uneto', 'Bicikl', 'Neto', 'kg', 'Δ kg', 'Potr.']} rows=${rows} />
-      <p class="note">Vrednosti kcal su prosek po danu. „kg” = trend težine na kraju perioda, „Δ kg” = promena trenda, „Potr.” = procenjena dnevna potrošnja bez bicikla (kada ima dovoljno podataka).</p>
+      <${Table} head=${[tab === 'weeks' ? 'Nedelja' : 'Mesec', 'Uneto', ...(hasProtein ? ['Prot.'] : []), 'Bicikl', 'Neto', 'kg', 'Δ kg', 'Potr.']} rows=${rows} />
+      <p class="note">Vrednosti kcal${hasProtein ? ' i proteina (g)' : ''} su prosek po danu. „kg” = trend težine na kraju perioda, „Δ kg” = promena trenda, „Potr.” = procenjena dnevna potrošnja bez bicikla (kada ima dovoljno podataka).</p>
     </div>
   `;
 }
