@@ -1,0 +1,29 @@
+{
+  "name": "kalorije",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "vite build && cap sync android",
+    "apk": "vite build && cap sync android && cd android && gradle assembleRelease"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/share": "^8.0.3",
+    "chart.js": "^4.6.2",
+    "htm": "^3.1.1",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "vite": "^8.4.0"
+  },
+  "private": true,
+  "type": "module"
+}

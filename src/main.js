@@ -1,0 +1,118 @@
+import { html } from 'htm/preact';
+import { render } from 'preact';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { App as CapApp } from '@capacitor/app';
+import { load, subscribe, getState } from './store.js';
+import { buildModel, currentMaintenance, periodStats } from './analysis.js';
+import { isNative, requestPermission, permissionState, scheduleReminders, onReminderTap } from './reminders.js';
+import { todayKey } from './dates.js';
+import { isNum } from './format.js';
+import { signal, useSignal } from './signal.js';
+import { Icon, toastSignal } from './ui.js';
+import { EntryView } from './views/entry.js';
+import { BulkView } from './views/bulk.js';
+import { OverviewView } from './views/overview.js';
+import { InsightsView } from './views/insights.js';
+import { SettingsView } from './views/settings.js';
+import { ChatView, initChats } from './views/chat.js';
+
+const nav = signal({ tab: 'entry', date: todayKey(), sub: null });
+const go = (patch) => nav.set({ ...nav.get(), ...patch });
+
+const TABS = [
+  { id: 'entry', label: 'Unos', icon: Icon.edit },
+  { id: 'chat', label: 'Claude', icon: Icon.chat },
+  { id: 'overview', label: 'Pregled', icon: Icon.chart },
+  { id: 'insights', label: 'Zaključci', icon: Icon.bulb },
+  { id: 'settings', label: 'Podešavanja', icon: Icon.gear },
+];
+const TITLES = { entry: 'Unos', chat: 'Claude · obroci', overview: 'Pregled', insights: 'Zaključci', settings: 'Podešavanja', bulk: 'Unos za više dana' };
+
+function App() {
+  const [state, setState] = useState(getState());
+  const n = useSignal(nav);
+  const toastMsg = useSignal(toastSignal);
+
+  useEffect(() => subscribe((s) => setState(s)), []);
+
+  const model = useMemo(() => buildModel(state.days, state.settings), [state]);
+  const maintNow = useMemo(() => {
+    const m = currentMaintenance(model, 28);
+    if (m) return m.maintenance;
+    if (model.empty || !model.trendFirst) return null;
+    const all = periodStats(model, model.first, model.last);
+    return isNum(all.maintenance) ? all.maintenance : null;
+  }, [model]);
+
+  const tab = n.tab;
+  const sub = n.sub;
+  let body;
+  if (tab === 'entry' && sub === 'bulk') body = html`<${BulkView} state=${state} close=${() => go({ sub: null })} />`;
+  else if (tab === 'entry') body = html`<${EntryView} state=${state} model=${model} maint=${maintNow} date=${n.date} setDate=${(d) => go({ date: d })} openBulk=${() => { go({ sub: 'bulk' }); window.scrollTo(0, 0); }} openChat=${() => { go({ tab: 'chat' }); }} />`;
+  else if (tab === 'chat') body = html`<${ChatView} state=${state} date=${n.date} setDate=${(d) => go({ date: d })} maint=${maintNow} />`;
+  else if (tab === 'overview') body = html`<${OverviewView} state=${state} model=${model} maintNow=${maintNow} openDay=${(d) => { go({ tab: 'entry', date: d, sub: null }); window.scrollTo(0, 0); }} />`;
+  else if (tab === 'insights') body = html`<${InsightsView} model=${model} />`;
+  else body = html`<${SettingsView} state=${state} />`;
+
+  return html`<div class="app">
+    <header class="topbar"><h1>${TITLES[sub || tab]}</h1></header>
+    <main class=${tab === 'chat' ? 'chat-main' : ''}>${body}</main>
+    <nav class="tabs">
+      ${TABS.map((t) => html`<button class=${tab === t.id ? 'active' : ''} onClick=${() => { go({ tab: t.id, sub: null, ...(t.id === 'entry' && tab === 'entry' ? { date: todayKey() } : {}) }); window.scrollTo(0, 0); }}>
+        <span class="ico-bg">${t.icon()}</span>${t.label}
+      </button>`)}
+    </nav>
+    ${toastMsg && html`<div class="toast" role="status">${toastMsg}</div>`}
+  </div>`;
+}
+
+// Kada je tastatura otvorena (WebView se smanji), sakrij donju navigaciju
+function watchKeyboard() {
+  let base = window.innerHeight;
+  window.addEventListener('resize', () => {
+    const h = window.innerHeight;
+    if (h > base) base = h;
+    document.body.classList.toggle('kb', h < base * 0.78);
+  });
+  window.addEventListener('orientationchange', () => { base = 0; });
+}
+
+async function boot() {
+  await load();
+  await initChats();
+  watchKeyboard();
+  render(html`<${App} />`, document.getElementById('app'));
+
+  // Podsetnici se preračunavaju pri svakoj promeni podataka i pri povratku u aplikaciju
+  let t = null;
+  const resched = () => {
+    clearTimeout(t);
+    t = setTimeout(() => scheduleReminders(getState()), 400);
+  };
+  subscribe(resched);
+
+  if (isNative()) {
+    onReminderTap((date) => go({ tab: 'entry', date, sub: null }));
+    let lastToday = todayKey();
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        // ako je u međuvremenu počeo novi dan, a bio je otvoren "danas", prebaci na novi dan
+        const now = todayKey();
+        if (now !== lastToday && nav.get().date === lastToday) go({ date: now });
+        lastToday = now;
+        resched();
+      }
+    });
+    CapApp.addListener('backButton', () => {
+      const cur = nav.get();
+      if (cur.sub) go({ sub: null });
+      else if (cur.tab !== 'entry') go({ tab: 'entry' });
+      else CapApp.minimizeApp();
+    });
+    const p = await permissionState();
+    if (p === 'prompt' || p === 'prompt-with-rationale') await requestPermission();
+  }
+  resched();
+}
+
+boot();

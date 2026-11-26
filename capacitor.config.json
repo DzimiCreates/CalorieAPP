@@ -1,0 +1,14 @@
+{
+  "appId": "com.lokalno.kalorije",
+  "appName": "Kalorije",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#12805c"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notify",
+      "iconColor": "#12805c"
+    }
+  }
+}

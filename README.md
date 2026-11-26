@@ -1,0 +1,122 @@
+# Kalorije — lična Android aplikacija
+
+Praćenje unetih kalorija, kalorija potrošenih na sobnom biciklu i jutarnje težine,
+sa nedeljnim/mesečnim pregledom, tabelama, statistikom i automatskim zaključcima.
+Svi podaci ostaju **samo na telefonu** (bez naloga). Internet koristi samo opcioni razgovor sa Claude-om.
+
+## Instalacija na telefon
+
+1. Prebaci `Kalorije-1.1.apk` na telefon (npr. preuzmi ga iz ove sesije, pošalji sebi mejlom ili preko Drive-a).
+2. Otvori fajl na telefonu. Android će tražiti dozvolu „Instaliraj nepoznate aplikacije” za aplikaciju iz koje
+   otvaraš fajl (Files, Chrome, Gmail…) — dozvoli je.
+3. Ako se pojavi Play Protect upozorenje („aplikacija nije skenirana”), izaberi **Ipak instaliraj**
+   (aplikacija nije sa Play prodavnice jer je samo tvoja).
+4. Pri prvom pokretanju dozvoli **obaveštenja** — potrebna su za podsetnike.
+5. Preporuka (Xiaomi, Samsung, Huawei…): Podešavanja → Aplikacije → Kalorije → Baterija → **Bez ograničenja**,
+   da sistem ne bi odlagao podsetnike.
+
+Potrebno: Android 7.0 ili noviji.
+
+## Kako se koristi
+
+**Unos** (početni ekran)
+- Jutarnja težina + vreme merenja (vreme se upiše samo ako ga ne uneseš).
+- Kalorije: ukupno uneto (polje „Dodaj obrok” sabira tokom dana) i potrošeno na bicikli.
+- Strelice ili dodir na datum = unos za bilo koji raniji dan.
+- „Nedostaje unos” prikazuje dane iz poslednje dve nedelje kojima nešto fali.
+- „Tabelarni unos za više dana” = ceo mesec u tabeli, za brzo prepisivanje starih podataka.
+
+**Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude
+proceni kalorije po stavkama (+ proteini, UH, masti), a jednim dodirom se obrok dodaje u dnevni unos.
+Može da se ispravi („hleb je bio 3 parčeta” → „Zameni”), i može da se pita nešto („koliko još mogu danas?” —
+Claude zna koliko je već uneto, bicikl i tvoju procenjenu potrošnju). Obroci se vide i na ekranu Unos,
+gde mogu da se obrišu (kalorije se tada oduzimaju).
+
+**Pregled** — Nedelja / Mesec / Sve: prosečan unos, bicikl, neto, promena težine (po trendu), grafikoni
+težine (merenja + glatka linija trenda), kalorija i dnevnog bilansa, tabela po danima; u „Sve” tabele po
+nedeljama i po mesecima sa procenom potrošnje za svaki period.
+
+**Zaključci** — automatski iz tvojih podataka:
+- trenutni trend (kg nedeljno) i projekcija ka ciljnoj težini,
+- procena tvoje dnevne potrošnje bez bicikla (koliko možeš da jedeš da težina stoji),
+- periodi gojenja i mršavljenja: od kad do kad, koliko kg, prosečan unos u tom periodu,
+- veza nedeljnog unosa i promene težine (pri kom unosu ti težina stoji),
+- koliko „skoči” vaga sutradan posle velikog unosa,
+- uticaj vremena merenja na rezultat,
+- dani u nedelji (vikend vs radni dani, dan kad si najteži),
+- bicikl: koliko voziš i da li posle vožnje jedeš više,
+- doslednost unosa.
+
+Neto = uneto − bicikl. Promena težine se računa po trendu (lokalna regresija), a ne po pojedinačnim merenjima,
+jer dnevna merenja variraju ±0,5–1 kg zbog vode i hrane. Jutarnja težina se vezuje za unos prethodnog dana.
+
+## Claude (API ključ)
+
+Za razgovor je potreban Anthropic API ključ (plaća se posebno od claude.ai pretplate, po potrošnji):
+
+1. https://console.anthropic.com → prijava/registracija.
+2. Billing → dopuni kredit (npr. 5 $); preporuka: postavi mesečni limit potrošnje.
+3. API Keys → Create Key → kopiraj ključ (`sk-ant-...`).
+4. U aplikaciji: Podešavanja → Claude → nalepi ključ → Sačuvaj (ključ se odmah proverava).
+
+Model se bira u Podešavanjima: Claude Opus 5.5 (podrazumevano, najprecizniji, ~1–3 centa po poruci),
+Sonnet 5.5 ili Haiku 5.5 (najjeftiniji). Ključ ostaje samo na telefonu i nije deo rezervne kopije;
+opis obroka (i slika) šalje se direktno sa telefona na Anthropic API.
+
+## Podsetnici
+
+- **22:00** — ako za danas nisu unete kalorije ili bicikl.
+- **10:00** — ako za danas nije uneta težina.
+- Vremena se menjaju u Podešavanjima. Podsetnici se zakazuju unapred za 45 dana i automatski se otkazuju
+  čim uneseš podatke za taj dan; svakim otvaranjem aplikacije lista se obnavlja.
+- Preživljavaju restart telefona. „Probno obaveštenje” u Podešavanjima proverava da li rade.
+
+## Uvoz starih podataka
+
+Podešavanja → **Uvoz starih podataka**: nalepi tabelu kopiranu iz Excel-a / Google Sheets ili izaberi CSV fajl.
+
+```
+datum;uneto;bicikl;tezina;vreme
+01.10.2026;2350;420;84,6;07:30
+02.10.2026;2100;380;84,2;07:45
+03.10.2026;2480;0;;
+```
+
+- Separator: tab (kopirano iz tabele), `;` ili `,` (sa `,` koristi decimalnu tačku za težinu: `84.6`).
+- Datum: `01.10.2026`, `1.10.2026.`, `2026-10-01`…
+- Zaglavlje nije obavezno; bez njega redosled kolona je: datum, uneto, bicikl, težina, vreme.
+- Prazna polja se preskaču; postojeći dani se dopunjuju, ne brišu.
+
+## Rezervna kopija
+
+Podešavanja → **Rezervna kopija (JSON)** — pošalji je sebi ili sačuvaj na Drive. Vraća se preko „Uvoz”
+(izaberi `.json`). **Pre deinstalacije aplikacije obavezno napravi kopiju** — deinstalacija briše podatke.
+
+## Nova verzija aplikacije
+
+APK je potpisan ključem iz `signing/`. **Čuvaj folder `signing/`** (nije u git-u jer je tajna) — samo APK potpisan istim ključem može da se
+instalira preko postojeće aplikacije bez gubitka podataka. Ako ključ ne postoji, build pravi APK potpisan
+drugim ključem: tada napravi rezervnu kopiju, deinstaliraj staru verziju, instaliraj novu i vrati kopiju. Za svaku novu verziju povećaj `versionCode` u
+`android/app/build.gradle`.
+
+## Build (za programere)
+
+Zahteva Node 22+, JDK 21, Android SDK (platform 36, build-tools 35).
+
+```bash
+npm install
+npm run dev          # pregled u browseru (bez podsetnika)
+npm run apk          # vite build + cap sync + gradle assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+Struktura:
+- `src/main.js` — aplikacija, navigacija, podsetnici pri pokretanju/povratku
+- `src/store.js` — lokalno skladište (Capacitor Preferences)
+- `src/analysis.js` — trend, procena potrošnje, periodi, tabele, zaključci
+- `src/reminders.js` — lokalna obaveštenja
+- `src/io.js` — uvoz/izvoz CSV i JSON
+- `src/ai.js` — Claude (Anthropic SDK): prompt, JSON šema odgovora, čuvanje razgovora
+- `src/views/chat.js` — ekran za razgovor i dodavanje obroka
+- `src/views/*` — ekrani (Unos, Tabelarni unos, Pregled, Zaključci, Podešavanja)
+- `android/` — Capacitor Android projekat (ikonice, dozvole, potpisivanje)
