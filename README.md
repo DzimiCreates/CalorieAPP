@@ -36,6 +36,7 @@ Potrebno: Android 7.0 ili noviji.
 - „Izmeni unos ili raniji dani” otvara punu formu: izmena današnjih vrednosti, brzo sabiranje obroka,
   lista obroka dodatih preko Claude-a, napomena, dani kojima nešto fali i tabelarni unos za ceo mesec.
 - Strelice ili dodir na datum = unos za bilo koji raniji dan.
+- Dugme **Tabela** gore desno otvara tabelarni unos za ceo mesec (isto dugme ga zatvara).
 
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude
 proceni kalorije po stavkama (+ proteini, UH, masti), a jednim dodirom se obrok dodaje u dnevni unos.

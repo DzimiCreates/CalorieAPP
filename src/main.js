@@ -55,7 +55,13 @@ function App() {
   else body = html`<${SettingsView} state=${state} />`;
 
   return html`<div class="app">
-    <header class="topbar"><h1>${TITLES[sub || tab]}</h1></header>
+    <header class="topbar">
+      <h1>${TITLES[sub || tab]}</h1>
+      ${tab === 'entry' && html`<button class="topbtn" aria-label=${sub === 'bulk' ? 'Zatvori tabelarni unos' : 'Tabelarni unos'}
+        onClick=${() => { go({ sub: sub === 'bulk' ? null : 'bulk' }); window.scrollTo(0, 0); }}>
+        ${sub === 'bulk' ? Icon.x() : Icon.table()}<span>${sub === 'bulk' ? 'Zatvori' : 'Tabela'}</span>
+      </button>`}
+    </header>
     <main class=${tab === 'chat' ? 'chat-main' : ''}>${body}</main>
     <nav class="tabs">
       ${TABS.map((t) => html`<button class=${tab === t.id ? 'active' : ''} onClick=${() => { go({ tab: t.id, sub: null, ...(t.id === 'entry' && tab === 'entry' ? { date: entryDayKey() } : {}) }); window.scrollTo(0, 0); }}>

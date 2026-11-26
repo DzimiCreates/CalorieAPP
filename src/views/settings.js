@@ -242,6 +242,6 @@ export function SettingsView({ state }) {
     <${Import} state=${state} />
     <${Export} state=${state} />
     <${Advanced} state=${state} />
-    <p class="note center">CalorieAPP v1.5 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
+    <p class="note center">CalorieAPP v1.6 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
   `;
 }
