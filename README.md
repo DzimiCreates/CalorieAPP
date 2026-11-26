@@ -67,8 +67,9 @@ Za razgovor je potreban Anthropic API ključ (plaća se posebno od claude.ai pre
 3. API Keys → Create Key → kopiraj ključ (`sk-ant-...`).
 4. U aplikaciji: Podešavanja → Claude → nalepi ključ → Sačuvaj (ključ se odmah proverava).
 
-Model se bira u Podešavanjima: Claude Opus 5.5 (podrazumevano, najprecizniji, ~1–3 centa po poruci),
-Sonnet 5.5 ili Haiku 5.5 (najjeftiniji). Ključ ostaje samo na telefonu i nije deo rezervne kopije;
+Model se bira u Podešavanjima: Claude Sonnet 5.5 (podrazumevano, ~0,5–1,5 cent po poruci),
+Opus 5.5 (najprecizniji, ~1–3 centa) ili Haiku 5.5 (najjeftiniji, ispod 0,1 centa).
+Claude Pro pretplata ne pokriva API — on se plaća posebno, iz kredita na console.anthropic.com. Ključ ostaje samo na telefonu i nije deo rezervne kopije;
 opis obroka (i slika) šalje se direktno sa telefona na Anthropic API.
 
 ## Podsetnici

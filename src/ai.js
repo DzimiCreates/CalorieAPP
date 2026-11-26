@@ -11,8 +11,8 @@ const MODEL_PREF = 'kalorije-anthropic-model';
 const CHAT_PREF = 'kalorije-chat-v1';
 
 export const MODELS = [
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'preporučeno · ~0,5–1,5 cent po poruci' },
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'najprecizniji · ~1–3 centa po poruci' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'brži · ~0,5–1,5 cent po poruci' },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'najjeftiniji · ispod 0,1 centa po poruci' },
 ];
 export const DEFAULT_MODEL = MODELS[0].id;
