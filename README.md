@@ -28,11 +28,14 @@ Potrebno: Android 7.0 ili noviji.
 ## Kako se koristi
 
 **Unos** (početni ekran)
-- Jutarnja težina + vreme merenja (vreme se upiše samo ako ga ne uneseš).
-- Kalorije: ukupno uneto (polje „Dodaj obrok” sabira tokom dana) i potrošeno na bicikli.
+- Prikazuje samo ono što za tekući dan još nije uneto: jutarnju težinu, uneto (hrana) i bicikl.
+  Svaki unos posle čuvanja nestaje do sutra u 06:00, a kad su uneta sva tri, ostaje samo „Sve je uneto za danas”.
+- Dan za unos počinje u 06:00 — kalorije upisane posle ponoći (do 06:00) idu za prethodni dan.
+- Vreme merenja težine se popunjava automatski (trenutno vreme); dodirom na polje može da se promeni
+  kad se težina upisuje naknadno.
+- „Izmeni unos ili raniji dani” otvara punu formu: izmena današnjih vrednosti, brzo sabiranje obroka,
+  lista obroka dodatih preko Claude-a, napomena, dani kojima nešto fali i tabelarni unos za ceo mesec.
 - Strelice ili dodir na datum = unos za bilo koji raniji dan.
-- „Nedostaje unos” prikazuje dane iz poslednje dve nedelje kojima nešto fali.
-- „Tabelarni unos za više dana” = ceo mesec u tabeli, za brzo prepisivanje starih podataka.
 
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude
 proceni kalorije po stavkama (+ proteini, UH, masti), a jednim dodirom se obrok dodaje u dnevni unos.

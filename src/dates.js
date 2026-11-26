@@ -22,6 +22,14 @@ export function todayKey() {
   return toKey(new Date());
 }
 
+// "Radni" dan za unos počinje u 06:00 — do tada se unos (npr. kalorije posle ponoći) vodi za prethodni dan.
+export const DAY_START_HOUR = 6;
+export function entryDayKey() {
+  const d = new Date();
+  if (d.getHours() < DAY_START_HOUR) d.setDate(d.getDate() - 1);
+  return toKey(d);
+}
+
 export function addDays(key, n) {
   const d = parseKey(key);
   d.setDate(d.getDate() + n);

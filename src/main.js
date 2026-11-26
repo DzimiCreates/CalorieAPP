@@ -5,7 +5,7 @@ import { App as CapApp } from '@capacitor/app';
 import { load, subscribe, getState } from './store.js';
 import { buildModel, currentMaintenance, periodStats } from './analysis.js';
 import { isNative, requestPermission, permissionState, scheduleReminders, onReminderTap } from './reminders.js';
-import { todayKey } from './dates.js';
+import { entryDayKey } from './dates.js';
 import { isNum } from './format.js';
 import { signal, useSignal } from './signal.js';
 import { Icon, toastSignal } from './ui.js';
@@ -16,7 +16,7 @@ import { InsightsView } from './views/insights.js';
 import { SettingsView } from './views/settings.js';
 import { ChatView, initChats } from './views/chat.js';
 
-const nav = signal({ tab: 'entry', date: todayKey(), sub: null });
+const nav = signal({ tab: 'entry', date: entryDayKey(), sub: null });
 const go = (patch) => nav.set({ ...nav.get(), ...patch });
 
 const TABS = [
@@ -58,7 +58,7 @@ function App() {
     <header class="topbar"><h1>${TITLES[sub || tab]}</h1></header>
     <main class=${tab === 'chat' ? 'chat-main' : ''}>${body}</main>
     <nav class="tabs">
-      ${TABS.map((t) => html`<button class=${tab === t.id ? 'active' : ''} onClick=${() => { go({ tab: t.id, sub: null, ...(t.id === 'entry' && tab === 'entry' ? { date: todayKey() } : {}) }); window.scrollTo(0, 0); }}>
+      ${TABS.map((t) => html`<button class=${tab === t.id ? 'active' : ''} onClick=${() => { go({ tab: t.id, sub: null, ...(t.id === 'entry' && tab === 'entry' ? { date: entryDayKey() } : {}) }); window.scrollTo(0, 0); }}>
         <span class="ico-bg">${t.icon()}</span>${t.label}
       </button>`)}
     </nav>
@@ -91,15 +91,22 @@ async function boot() {
   };
   subscribe(resched);
 
+  // Novi dan za unos počinje u 06:00: ako je bio otvoren tekući dan, prebaci na novi
+  let lastDay = entryDayKey();
+  const rollover = () => {
+    const now = entryDayKey();
+    if (now !== lastDay) {
+      if (nav.get().date === lastDay) go({ date: now });
+      lastDay = now;
+    }
+  };
+  setInterval(rollover, 30000);
+
   if (isNative()) {
     onReminderTap((date) => go({ tab: 'entry', date, sub: null }));
-    let lastToday = todayKey();
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
-        // ako je u međuvremenu počeo novi dan, a bio je otvoren "danas", prebaci na novi dan
-        const now = todayKey();
-        if (now !== lastToday && nav.get().date === lastToday) go({ date: now });
-        lastToday = now;
+        rollover();
         resched();
       }
     });
