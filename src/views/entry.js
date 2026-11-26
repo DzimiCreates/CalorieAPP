@@ -6,12 +6,12 @@ import { isNum, parseNum, fmtKcal, fmtKg, fmtKg2, fmtNum } from '../format.js';
 import { netOf, trendAt } from '../analysis.js';
 import { Icon, toast, weightDeltaClass } from '../ui.js';
 
-function NumField({ label, value, onInput, unit, placeholder, decimal, hint }) {
+function NumField({ label, value, onInput, unit, placeholder, decimal, hint, onBlur }) {
   return html`<div class="field">
     <label>${label}</label>
     <div class="inputwrap">
       <input class="big" type="text" inputmode=${decimal ? 'decimal' : 'numeric'} value=${value} placeholder=${placeholder}
-        onInput=${(e) => onInput(e.currentTarget.value)} onFocus=${(e) => e.currentTarget.select()} />
+        onInput=${(e) => onInput(e.currentTarget.value)} onFocus=${(e) => e.currentTarget.select()} onBlur=${onBlur || undefined} />
       <span class="unit">${unit}</span>
     </div>
     ${hint && html`<div class="tiny muted">${hint}</div>`}
@@ -35,6 +35,7 @@ function useClock(active) {
 // ---------- težina (sa automatskim vremenom merenja) ----------
 
 function WeightCard({ date, entry, prevW, compact }) {
+  const autosave = !compact; // u punoj formi se čuva automatski pri napuštanju polja
   const [w, setW] = useState(str(entry.weight));
   const [time, setTime] = useState(entry.wtime || '');
   const [touched, setTouched] = useState(false);
@@ -49,7 +50,7 @@ function WeightCard({ date, entry, prevW, compact }) {
 
   async function save() {
     const v = parseNum(w);
-    if (w && (!isNum(v) || v < 25 || v > 400)) return toast('Težina nije ispravna');
+    if (w && (!isNum(v) || v < 25 || v > 400)) return toast('Težina nije ispravna — nije sačuvana');
     const t = auto ? nowTime() : time;
     await setDay(date, { weight: isNum(v) ? Math.round(v * 100) / 100 : null, wtime: isNum(v) ? t || null : null });
     toast(isNum(v) ? `Sačuvano: ${fmtKg(v)} kg${t ? ` u ${t}` : ''}` : 'Težina obrisana');
@@ -58,15 +59,18 @@ function WeightCard({ date, entry, prevW, compact }) {
   return html`<div class="card">
     <h2>${Icon.scale()} Jutarnja težina ${!compact && isNum(entry.weight) ? html`<span class="sub">✓ uneto</span>` : null}</h2>
     <div class="grid2">
-      <${NumField} label="Težina" unit="kg" decimal value=${w} placeholder=${prevW ? str(prevW.w) : '0,0'} onInput=${setW} />
+      <${NumField} label="Težina" unit="kg" decimal value=${w} placeholder=${prevW ? str(prevW.w) : '0,0'} onInput=${setW} onBlur=${autosave ? () => dirty && save() : null} />
       <div class="field">
         <label>Vreme merenja</label>
         <input class="txt" type="time" value=${shownTime} style="font-size:18px;padding:13px 12px"
-          onInput=${(e) => { setTouched(true); setTime(e.currentTarget.value); }} />
+          onInput=${(e) => { setTouched(true); setTime(e.currentTarget.value); }}
+          onBlur=${autosave ? () => dirty && save() : null} />
         <div class="tiny muted">${auto ? 'automatski — dodirni za izmenu' : touched ? 'ručno podešeno' : ' '}</div>
       </div>
     </div>
-    <button class="btn block mt" disabled=${!dirty} onClick=${save}>Sačuvaj težinu</button>
+    ${autosave
+      ? html`<p class="tiny muted" style="margin:6px 0 0">Čuva se automatski kada pređeš na drugo polje.</p>`
+      : html`<button class="btn block mt" disabled=${!dirty} onClick=${save}>Sačuvaj težinu</button>`}
   </div>`;
 }
 
@@ -120,6 +124,7 @@ function CaloriesCard({ date, entry, openChat }) {
   const dirty = (f.eaten ?? '') !== str(entry.eaten) || (f.protein ?? '') !== str(entry.protein) || (f.bike ?? '') !== str(entry.bike) || (f.note ?? '') !== (entry.note || '');
 
   async function save() {
+    if (!dirty) return;
     const e = parseNum(f.eaten), b = parseNum(f.bike), pr = parseNum(f.protein);
     if (f.eaten && (!isNum(e) || e < 0 || e > 15000)) return toast('Unete kalorije nisu ispravne');
     if (f.protein && (!isNum(pr) || pr < 0 || pr > 600)) return toast('Proteini nisu ispravni');
@@ -149,8 +154,8 @@ function CaloriesCard({ date, entry, openChat }) {
   return html`<div class="card">
     <h2>${Icon.food()} Kalorije ${isNum(entry.eaten) && isNum(entry.bike) ? html`<span class="sub">✓ uneto</span>` : null}</h2>
     <div class="grid2">
-      <${NumField} label="Uneto (hrana i piće)" unit="kcal" value=${f.eaten ?? ''} placeholder="0" onInput=${set('eaten')} />
-      <${NumField} label="Proteini" unit="g" value=${f.protein ?? ''} placeholder="0" onInput=${set('protein')} />
+      <${NumField} label="Uneto (hrana i piće)" unit="kcal" value=${f.eaten ?? ''} placeholder="0" onInput=${set('eaten')} onBlur=${save} />
+      <${NumField} label="Proteini" unit="g" value=${f.protein ?? ''} placeholder="0" onInput=${set('protein')} onBlur=${save} />
     </div>
     <div class="addrow">
       <input type="text" inputmode="numeric" placeholder="Dodaj obrok, npr. 450" value=${add} onInput=${(e) => setAdd(e.currentTarget.value)}
@@ -167,12 +172,12 @@ function CaloriesCard({ date, entry, openChat }) {
       </div>`)}
     </div>`}
     <div class="mt"></div>
-    <${NumField} label="Potrošeno na bicikli" unit="kcal" value=${f.bike ?? ''} placeholder="0" onInput=${set('bike')} />
+    <${NumField} label="Potrošeno na bicikli" unit="kcal" value=${f.bike ?? ''} placeholder="0" onInput=${set('bike')} onBlur=${save} />
     <div class="field">
       <label>Napomena (opciono)</label>
-      <input class="txt" type="text" value=${f.note ?? ''} placeholder="npr. slavlje, bolestan, putovanje…" onInput=${(e) => set('note')(e.currentTarget.value)} />
+      <input class="txt" type="text" value=${f.note ?? ''} placeholder="npr. slavlje, bolestan, putovanje…" onInput=${(e) => set('note')(e.currentTarget.value)} onBlur=${save} />
     </div>
-    <button class="btn block" disabled=${!dirty} onClick=${save}>Sačuvaj kalorije</button>
+    <p class="tiny muted" style="margin:0">Čuva se automatski kada pređeš na drugo polje.</p>
   </div>`;
 }
 

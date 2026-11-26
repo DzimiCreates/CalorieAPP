@@ -327,3 +327,9 @@ body.kb .composer { bottom: 0; }
   color: var(--text); border-radius: 999px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer;
 }
 .topbtn svg { width: 18px; height: 18px; }
+
+/* tabelarni unos: automatsko čuvanje */
+.bulk input.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.autosave { margin: -4px 0 8px; display: flex; align-items: center; gap: 4px; color: var(--good); min-height: 18px; }
+.autosave.muted { color: var(--text-2); }
+.autosave svg { width: 15px; height: 15px; }
