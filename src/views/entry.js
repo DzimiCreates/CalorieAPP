@@ -118,9 +118,9 @@ function BikeCard({ date, entry }) {
 // ---------- puna forma za kalorije (izmena / raniji dani) ----------
 
 function CaloriesCard({ date, entry, openChat }) {
-  const [f, setF] = useState({});
+  // početne vrednosti odmah (ne u useEffect-u, koji bi obrisao brzo ukucan tekst); za drugi dan se kartica pravi iznova (key)
+  const [f, setF] = useState(() => ({ eaten: str(entry.eaten), protein: str(entry.protein), bike: str(entry.bike), note: entry.note || '' }));
   const [add, setAdd] = useState('');
-  useEffect(() => setF({ eaten: str(entry.eaten), protein: str(entry.protein), bike: str(entry.bike), note: entry.note || '' }), [date]);
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
   const dirty = (f.eaten ?? '') !== str(entry.eaten) || (f.protein ?? '') !== str(entry.protein) || (f.bike ?? '') !== str(entry.bike) || (f.note ?? '') !== (entry.note || '');
 
@@ -281,7 +281,7 @@ export function EntryView({ state, model, maint, date, setDate, openBulk, openCh
       : html`<button class="btn secondary block" onClick=${() => setDate(current)}>${Icon.left()} Nazad na današnji unos</button>`}
 
     <${WeightCard} date=${date} entry=${entry} prevW=${prevW} />
-    <${CaloriesCard} date=${date} entry=${entry} openChat=${openChat} />
+    <${CaloriesCard} key=${date} date=${date} entry=${entry} openChat=${openChat} />
 
     ${(isNum(net) || isNum(entry.weight)) && html`<div class="card"><h2>Sažetak dana</h2>
       <${DaySummary} entry=${entry} maint=${maint} prevW=${prevW} tr=${tr} goalUp=${goalUp} />
