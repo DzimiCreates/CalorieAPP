@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { editTrainingDay, editPlan } from '../store.js';
 import { addDays, weekStart, fmtShort, fmtLong, relativeLabel, parseKey, WEEKDAYS, WEEKDAYS_SHORT, weekday } from '../dates.js';
 import { isNum, parseNum } from '../format.js';
-import { Icon, toast } from '../ui.js';
+import { Icon, Switch, toast } from '../ui.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
-  goalText, platesFor, history, planSlotOr, fatigue, trainingStats,
+  goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
 } from '../training.js';
 
 const str = (v) => (isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
@@ -36,7 +36,7 @@ function ExerciseOptions({ tr, only, current }) {
 
 // ---------- jedna vežba ----------
 
-function ExerciseCard({ tr, date, slot, future }) {
+function ExerciseCard({ tr, date, slot, future, paired }) {
   const [swap, setSwap] = useState(false);
   const e = tr.days[date]?.ex?.[slot.id] || {};
   const x = e.x || slot.x;
@@ -79,7 +79,7 @@ function ExerciseCard({ tr, date, slot, future }) {
       <div class="spacer">
         <h3>${info.name}</h3>
         <div class="ex-goal num">${goalText(kind, done ? sets.length : slot.n, t, done ? null : target.kg)}</div>
-        <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${(prev.e.sets || []).map(str).join(', ')}${prev.e.kg && !secs ? ` sa ${str(prev.e.kg)} kg` : ''}.` : 'Prvi put.'}${slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
+        <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${(prev.e.sets || []).map(str).join(', ')}${prev.e.kg && !secs ? ` sa ${str(prev.e.kg)} kg` : ''}.` : 'Prvi put.'}${paired ? ' Bez pauze, odmah sledeća.' : slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
       </div>
       ${!future && html`<div class="yn" role="group" aria-label=${`Urađeno: ${info.name}`}>
         <button aria-pressed=${done ? 'true' : 'false'} class=${done ? 'on' : ''} onClick=${yes}>Da</button>
@@ -140,6 +140,8 @@ function DayTab({ tr, date, setDate, today }) {
   const p = dayProgress(tr, date);
   const tired = date === today ? fatigue(tr, date) : null;
   const future = date > today;
+  const cardio = tr.days[date]?.cardio === true;
+  const minutes = durationOf(tr, slots);
   const firstTime = slots.some((s) => !targetOf(tr, s, s.x, date).prev);
 
   return html`
@@ -160,10 +162,12 @@ function DayTab({ tr, date, setDate, today }) {
     <div class="card">
       <div class="small muted">${relativeLabel(date) ? `${relativeLabel(date)}, ` : ''}${fmtLong(date)}</div>
       <div class="w-title">${w ? w.name : 'Odmor od tegova'}</div>
+      ${minutes > 0 && html`<div class="small muted num">oko ${minutes} min tegova</div>`}
       ${slots.length > 0 && html`<div class="progress" role="img" aria-label=${`Urađeno ${p.done} od ${p.total} vežbi`}><span style=${`width:${(p.done / p.total) * 100}%`}></span></div>
         <div class="small muted num">${p.done === p.total ? 'Sve vežbe su urađene.' : `Urađeno ${p.done} od ${p.total} vežbi`}</div>`}
       ${w?.note && html`<p class="small" style="margin:8px 0 0">${w.note}</p>`}
-      ${w && !w.note && p.marked === 0 && html`<p class="note" style="margin-bottom:0">Zagrevanje: 5 minuta bicikla, pa 2–3 lakše serije prve vežbe.${firstTime ? ' Kad vežbu radiš prvi put, uzmi kilažu sa kojom ti ostaju 2–3 ponavljanja u rezervi.' : ''}</p>`}
+      ${w && p.marked === 0 && html`<p class="note" style="margin-bottom:0">Pre teške vežbe sa šipkom uradi 2–3 lakše serije.${firstTime ? ' Kad vežbu radiš prvi put, uzmi kilažu sa kojom ti ostaju 1–2 ponavljanja u rezervi. Ako označiš „Lako”, sledeći put ide veća kilaža.' : ''}</p>`}
+      ${!future && html`<label class="cardio"><input type="checkbox" checked=${cardio} onChange=${(e) => { const v = e.currentTarget.checked; editTrainingDay(date, (d) => { if (v) d.cardio = true; else delete d.cardio; }); }} /><span>Kardio ${CARDIO_KCAL} kcal</span></label>`}
       <div class="field mt" style="margin-bottom:0">
         <label for="tw">Trening za ovaj dan</label>
         <select id="tw" class="txt" value=${w ? w.id : 'R'} onChange=${(e) => { const v = e.currentTarget.value; editTrainingDay(date, (d) => { d.w = v; }); }}>
@@ -174,7 +178,10 @@ function DayTab({ tr, date, setDate, today }) {
     </div>
 
     ${tired && html`<div class="card warn"><strong>Umor se skuplja.</strong> <span class="small">U poslednjih 7 dana ${tired.bad} od ${tired.total} vežbi bilo je teško ili ispod cilja. Danas uradi seriju manje po vežbi ili izaberi odmor.</span></div>`}
-    ${slots.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} />`)}
+    ${groupSlots(slots).map((g) => {
+      const cards = g.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} paired=${g.length > 1 && s !== g[g.length - 1]} />`);
+      return g.length > 1 ? html`<div class="pair" key=${date + g[0].id + 'p'}><div class="pair-label">U paru: serija prve, serija druge, pa pauza</div>${cards}</div>` : cards;
+    })}
     ${future && slots.length > 0 && html`<p class="note center">Unos se otvara kad dođe taj dan.</p>`}
     ${!future && slots.length > 0 && html`<p class="note center">Sve se čuva automatski.</p>`}
   `;
@@ -187,12 +194,13 @@ function ProgressTab({ tr, today }) {
   const ids = Object.keys(h).sort((a, b) => (h[b].at(-1).key < h[a].at(-1).key ? -1 : 1));
   const week = trainingStats(tr, weekStart(today), today);
   const month = trainingStats(tr, addDays(today, -27), today);
+  const cardio = cardioDays(tr, weekStart(today), today);
   if (!ids.length) {
     return html`<div class="empty"><div class="big">🏋️</div><p>Kad na kartici „Dan” označiš „Da” kod vežbe, ovde se vide kilaže, ponavljanja i cilj za sledeći put.</p></div>`;
   }
   return html`
     <div class="tiles">
-      <div class="tile"><div class="lbl">Ove nedelje</div><div class="val num">${week.sessions}<small>treninga</small></div><div class="delta muted">vežbi: ${week.exercises}</div></div>
+      <div class="tile"><div class="lbl">Ove nedelje</div><div class="val num">${week.sessions}<small>treninga</small></div><div class="delta muted">vežbi: ${week.exercises}${cardio ? ` · kardio: ${cardio} × ${CARDIO_KCAL} kcal` : ''}</div></div>
       <div class="tile"><div class="lbl">Cilj ispunjen</div><div class="val num">${month.exercises ? Math.round((month.hits / month.exercises) * 100) : 0}<small>% vežbi</small></div><div class="delta muted">poslednjih 28 dana</div></div>
     </div>
     ${ids.map((x) => {
@@ -217,7 +225,7 @@ function ProgressTab({ tr, today }) {
 
 // ---------- plan ----------
 
-function SlotEditor({ tr, wid, slot, first }) {
+function SlotEditor({ tr, wid, slot, first, last }) {
   const kind = exInfo(tr, slot.x).kind;
   const secs = kind === 'sek';
   const edit = (fn) => editPlan((p) => { const list = p.w.find((w) => w.id === wid).s; fn(list, list.findIndex((s) => s.id === slot.id)); });
@@ -253,6 +261,7 @@ function SlotEditor({ tr, wid, slot, first }) {
     <div class="slot-nums">
       ${fields.map(([f, label, v]) => html`<label>${label}<input class="txt num" inputmode="decimal" autocomplete="off" value=${str(v)} onChange=${setNum(f)} /></label>`)}
     </div>
+    ${!last && html`<div class="row small mt"><span class="spacer">U paru sa sledećom vežbom</span><${Switch} checked=${slot.ss === true} onChange=${(v) => edit((list, i) => { if (v) list[i].ss = true; else delete list[i].ss; })} /></div>`}
   </div>`;
 }
 
@@ -271,6 +280,10 @@ function PlanTab({ tr }) {
       w.day = day;
     });
   }
+  function takeDefault() {
+    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = structuredClone(DEFAULT_PLAN.w); });
+    toast('Plan je postavljen');
+  }
   function addCustom() {
     const n = name.trim().slice(0, 60);
     if (!n) return toast('Upiši naziv vežbe');
@@ -281,9 +294,17 @@ function PlanTab({ tr }) {
 
   return html`
     <p class="note">Ponavljanja rastu od donje do gornje granice. Kad sve serije stignu do gornje, kilaža raste za upisani korak, a ponavljanja se vraćaju na donju.</p>
+    ${plan.v < DEFAULT_PLAN.v && html`<div class="card good">
+      <h2>Novi plan je spreman</h2>
+      <p class="small" style="margin-top:0">Teži treninzi od 30 do 45 minuta. Tvoj plan ima ručne izmene, pa ga nisam menjao sam. Istorija i dodate vežbe ostaju u oba slučaja.</p>
+      <div class="row wrap">
+        <button class="btn small" onClick=${takeDefault}>Uzmi novi plan</button>
+        <button class="btn small secondary" onClick=${() => editPlan((p) => { p.v = DEFAULT_PLAN.v; })}>Zadrži moj</button>
+      </div>
+    </div>`}
     ${list.map((w) => html`<div class="card" key=${w.id}>
       <button class="plan-head" aria-expanded=${open === w.id ? 'true' : 'false'} onClick=${() => setOpen(open === w.id ? null : w.id)}>
-        <span class="spacer"><strong>${w.name}</strong><span class="tiny muted">${w.day ? cap(WEEKDAYS[w.day % 7]) : 'Bez dana'} · vežbi: ${w.s.length}</span></span>
+        <span class="spacer"><strong>${w.name}</strong><span class="tiny muted">${w.day ? cap(WEEKDAYS[w.day % 7]) : 'Bez dana'} · vežbi: ${w.s.length} · oko ${durationOf(tr, w.s)} min</span></span>
         <span class=${'chev' + (open === w.id ? ' open' : '')}>${Icon.right()}</span>
       </button>
       ${open === w.id && html`<div class="mt">
@@ -293,7 +314,7 @@ function PlanTab({ tr }) {
             ${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<option value=${d}>${cap(WEEKDAYS[d % 7])}</option>`)}<option value="0">Bez dana</option>
           </select></div>
         </div>
-        ${w.s.map((s, i) => html`<${SlotEditor} key=${s.id} tr=${tr} wid=${w.id} slot=${s} first=${i === 0} />`)}
+        ${w.s.map((s, i) => html`<${SlotEditor} key=${s.id} tr=${tr} wid=${w.id} slot=${s} first=${i === 0} last=${i === w.s.length - 1} />`)}
         <button class="btn small secondary block mt" onClick=${() => editPlan((p) => { p.w.find((q) => q.id === w.id).s.push({ id: uid('u'), x: 'chest_press', n: 3, lo: 8, hi: 12, rest: '90 s' }); })}>${Icon.plus()} Dodaj vežbu</button>
       </div>`}
     </div>`)}
@@ -305,7 +326,7 @@ function PlanTab({ tr }) {
       </div>
       <button class="btn small secondary block mt" onClick=${addCustom}>Dodaj na spisak</button>
     </div>
-    ${tr.plan && html`<div class="center"><button class="linkbtn" onClick=${() => { if (confirm('Vratiti početni plan? Istorija treninga i tvoje dodate vežbe ostaju.')) { editPlan((p) => { p.w = structuredClone(DEFAULT_PLAN.w); }); toast('Početni plan je vraćen'); } }}>Vrati početni plan</button></div>`}
+    ${tr.plan && html`<div class="center"><button class="linkbtn" onClick=${() => { if (confirm('Vratiti početni plan? Istorija treninga i tvoje dodate vežbe ostaju.')) takeDefault(); }}>Vrati početni plan</button></div>`}
   `;
 }
 

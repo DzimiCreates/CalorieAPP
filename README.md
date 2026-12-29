@@ -46,6 +46,10 @@ Potrebno: Android 7.0 ili noviji.
   (lako / taman / teško). Vežba može da se zameni za taj dan, a ceo dan može da postane drugi trening ili odmor.
 - Cilj za sledeći put se računa sam: kad sve serije dostignu cilj, dodaje se ponavljanje; na vrhu raspona raste
   kilaža, a ponavljanja kreću od donje granice; ako mnogo fali, kilaža se malo spusti. Predlog može ručno da se promeni.
+- *Kardio 100 kcal*: kvačica za zagrevanje pre tegova. Ne oduzima se od unosa, jer se kroz promenu težine već
+  vidi u procenjenoj potrošnji.
+- Vežbe u paru rade se naizmenično (serija prve, serija druge, pa pauza). Uz svaki trening piše procena trajanja;
+  početni plan je 30–45 minuta tegova.
 - *Napredak*: kilaža ili ponavljanja kroz poslednje treninge za svaku vežbu i sledeći cilj.
 - *Plan*: izmena vežbi, serija, raspona ponavljanja, koraka kilaže i dana; dodavanje vežbi kojih nema na spisku.
 - Današnji trening se vidi i na ekranu Unos.

@@ -1,5 +1,6 @@
 // Trening: katalog vežbi, nedeljni plan (oprema teretane Kočović, Miljakovac), napredovanje i analiza.
 // Podaci: state.training = { days: { [datum]: { w, ex: { [mesto]: vežba } } }, plan: null | { w, custom } }
+//   cardio = true: urađeno zagrevanje, kardio od 100 kcal
 //   w  = id treninga za taj dan ('R' = odmor); bez w važi trening iz plana za taj dan u nedelji
 //   ex = { x: id vežbe, done: true|false, t: cilj, kg, sets: [ponavljanja], feel: 'l'|'o'|'t', next: { t, kg } }
 import { addDays, diffDays, weekday, weekStart, todayKey } from './dates.js';
@@ -67,17 +68,21 @@ export const KG_LABEL = { sip: 'Kilaža ukupno, sa šipkom', buc: 'Kilaža po bu
 const STEP = { sip: 2.5, buc: 2.5, mas: 5, tel: 2.5, sek: 5 };
 const BAR_KG = 20;
 
-const S = (id, x, n, lo, hi, rest, step) => ({ id, x, n, lo, hi, rest, ...(step ? { step } : {}) });
+const S = (id, x, n, lo, hi, rest, more) => ({ id, x, n, lo, hi, rest, ...more });
+const PAIR = { ss: true }; // u paru sa sledećom vežbom: serija jedne, serija druge, pa pauza
+// Plan za nekog ko već trenira: 30–45 min tegova dnevno, teška vežba prva, pomoćne u paru da se uštedi vreme.
+// v se povećava kad se podrazumevani plan promeni, da bi se onome ko ima svoj plan ponudio novi.
 // day: 1 = ponedeljak … 7 = nedelja, 0 = bez dana
 export const DEFAULT_PLAN = {
+  v: 2,
   w: [
-    { id: 'A', name: 'Nabačaj i noge', day: 1, s: [S('a1', 'hang_clean', 5, 3, 5, '2–3 min'), S('a2', 'front_squat', 4, 5, 8, '2–3 min'), S('a3', 'leg_press', 3, 10, 12, '2 min', 10), S('a4', 'leg_curl', 3, 10, 12, '90 s'), S('a5', 'calf', 3, 12, 15, '60 s')] },
-    { id: 'B', name: 'Grudi i leđa, teško', day: 2, s: [S('b1', 'bench', 4, 5, 8, '2–3 min'), S('b2', 'bb_row', 4, 6, 10, '2 min'), S('b3', 'incline', 3, 8, 12, '90 s'), S('b4', 'pullup', 4, 5, 10, '2 min'), S('b6', 'pushdown', 3, 10, 15, '60 s', 2.5)] },
-    { id: 'E', name: 'Ramena i ruke', day: 3, s: [S('e1', 'sh_machine', 3, 8, 12, '90 s'), S('e2', 'lateral', 4, 12, 15, '60 s', 1), S('e3', 'rev_fly', 3, 12, 15, '60 s'), S('e4', 'db_curl', 3, 8, 12, '60 s'), S('e5', 'oh_tri', 3, 10, 15, '60 s', 2.5), S('e6', 'hammer', 2, 10, 12, '60 s')] },
-    { id: 'C', name: 'Mrtvo dizanje', day: 4, s: [S('c1', 'deadlift', 4, 4, 6, '3 min', 5), S('c2', 'bulgarian', 3, 8, 10, '2 min'), S('c4', 'leg_ext', 3, 10, 15, '90 s'), S('c5', 'hyper', 3, 10, 15, '60 s'), S('c6', 'leg_raise', 3, 8, 15, '60 s')] },
-    { id: 'D', name: 'Traster i sanke', day: 5, s: [S('d1', 'thruster', 4, 5, 8, '2–3 min'), S('d6', 'sled', 5, 2, 4, '90 s', 10), S('d7', 'farmer', 3, 30, 60, '90 s'), S('d8', 'cable_crunch', 3, 12, 15, '60 s')] },
-    { id: 'F', name: 'Grudi i leđa, mašine', day: 6, s: [S('f1', 'chest_press', 3, 10, 15, '90 s'), S('f2', 'lat_plate', 3, 10, 15, '90 s'), S('f3', 'pec', 3, 12, 15, '60 s'), S('f4', 'mach_row', 3, 10, 15, '90 s'), S('f5', 'pullover', 2, 12, 15, '60 s')] },
-    { id: 'G', name: 'Lagani dan', day: 7, note: '30–45 minuta laganog bicikla ili hodanja, pa 10 minuta istezanja. Ovaj dan služi da se oporaviš za ponedeljak.', s: [S('g1', 'face_pull', 2, 15, 20, '60 s', 2.5), S('g2', 'plank', 3, 40, 75, '60 s')] },
+    { id: 'A', name: 'Nabačaj i noge', day: 1, s: [S('a1', 'hang_clean', 5, 3, 5, '2 min'), S('a2', 'front_squat', 4, 5, 8, '2 min'), S('a3', 'leg_press', 3, 10, 12, '75 s', { step: 10, ...PAIR }), S('a5', 'calf', 3, 12, 15, '75 s'), S('a4', 'leg_curl', 3, 10, 12, '60 s')] },
+    { id: 'B', name: 'Grudi i leđa, teško', day: 2, s: [S('b1', 'bench', 5, 4, 6, '2 min'), S('b2', 'bb_row', 4, 6, 10, '90 s'), S('b3', 'incline', 3, 8, 12, '90 s', PAIR), S('b4', 'pullup', 3, 5, 10, '90 s'), S('b6', 'pushdown', 3, 10, 15, '45 s', { step: 2.5 })] },
+    { id: 'E', name: 'Ramena i ruke', day: 3, s: [S('e7', 'push_press', 4, 5, 8, '2 min'), S('e2', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('e4', 'db_curl', 3, 8, 12, '60 s'), S('e5', 'oh_tri', 3, 10, 15, '60 s', { step: 2.5, ...PAIR }), S('e8', 'face_pull', 3, 12, 15, '60 s', { step: 2.5 }), S('e3', 'rev_fly', 3, 12, 15, '45 s')] },
+    { id: 'C', name: 'Mrtvo dizanje', day: 4, s: [S('c1', 'deadlift', 5, 3, 5, '2–3 min', { step: 5 }), S('c2', 'bulgarian', 3, 8, 10, '90 s'), S('c4', 'leg_ext', 3, 10, 15, '60 s'), S('c6', 'leg_raise', 3, 8, 15, '60 s')] },
+    { id: 'D', name: 'Traster i sanke', day: 5, s: [S('d1', 'thruster', 5, 5, 8, '2 min'), S('d6', 'sled', 4, 2, 4, '90 s', { step: 10, ...PAIR }), S('d7', 'farmer', 4, 30, 60, '90 s'), S('d8', 'cable_crunch', 3, 12, 15, '45 s')] },
+    { id: 'F', name: 'Grudi i leđa, mašine', day: 6, s: [S('f1', 'chest_press', 4, 8, 12, '90 s', PAIR), S('f2', 'lat_plate', 4, 8, 12, '90 s'), S('f3', 'pec', 3, 12, 15, '75 s', PAIR), S('f4', 'mach_row', 3, 10, 15, '75 s'), S('f6', 'dips', 3, 6, 12, '75 s'), S('f5', 'pullover', 3, 10, 15, '45 s')] },
+    { id: 'G', name: 'Ruke i trup', day: 7, note: 'Noge i donja leđa danas odmaraju, jer su sutra nabačaj i čučanj. Radi umereno, bez serija do otkaza.', s: [S('g3', 'hammer', 3, 10, 12, '60 s', PAIR), S('g4', 'lateral', 3, 12, 15, '60 s', { step: 1 }), S('g5', 'pushdown', 3, 12, 15, '45 s', { step: 2.5 }), S('g1', 'face_pull', 3, 15, 20, '45 s', { step: 2.5 }), S('g2', 'plank', 3, 40, 75, '60 s', PAIR), S('g6', 'hyper', 3, 10, 15, '60 s')] },
   ],
   custom: {},
 };
@@ -103,6 +108,7 @@ function cleanEx(e) {
 function cleanTDay(d) {
   const out = {};
   if (typeof d?.w === 'string' && d.w) out.w = d.w;
+  if (d?.cardio === true) out.cardio = true;
   const ex = {};
   if (isObj(d?.ex)) for (const [id, e] of Object.entries(d.ex)) { const c = cleanEx(e); if (c) ex[id] = c; }
   if (Object.keys(ex).length) out.ex = ex;
@@ -117,13 +123,13 @@ function cleanPlan(p) {
     ...(q.note ? { note: text(q.note, 300) } : {}),
     s: q.s.filter((s) => isObj(s) && typeof s.id === 'string' && typeof s.x === 'string').map((s) => {
       const lo = whole(s.lo, 8);
-      return { id: s.id, x: s.x, n: Math.min(12, whole(s.n, 3)), lo, hi: Math.max(lo, whole(s.hi, 12)), rest: text(s.rest, 20), ...(pos(s.step) ? { step: s.step } : {}) };
+      return { id: s.id, x: s.x, n: Math.min(12, whole(s.n, 3)), lo, hi: Math.max(lo, whole(s.hi, 12)), rest: text(s.rest, 20), ...(pos(s.step) ? { step: s.step } : {}), ...(s.ss === true ? { ss: true } : {}) };
     }),
   }));
   if (!w.length) return null;
   const custom = {};
   if (isObj(p.custom)) for (const [id, c] of Object.entries(p.custom)) if (isObj(c) && c.n) custom[id] = { n: String(c.n).slice(0, 60), k: STEP[c.k] ? c.k : 'mas' };
-  return { w, custom };
+  return { v: whole(p.v, 1), w, custom };
 }
 
 export function cleanTraining(t) {
@@ -200,6 +206,7 @@ export function suggest(tr, e, sl) {
   const sum = sets.reduce((a, b) => a + b, 0);
   if (min >= t) {
     if (e.feel === 't') return { t, kg, why: 'Cilj je ispunjen, ali je bilo teško. Još jednom isto, pa napred.' };
+    if (e.feel === 'l' && kg && min < sl.hi) return { t: Math.max(t, min), kg: kg + st, why: 'Bilo je lako, pa odmah ide veća kilaža.' };
     const n = Math.max(t, min) + (e.feel === 'l' ? 2 : 1) * (secs ? 5 : 1);
     if (n > sl.hi && kg) return { t: sl.lo, kg: kg + st, why: `Vrh raspona je dostignut (${sl.hi}). Veća kilaža, a ponavljanja kreću od ${sl.lo}.` };
     return { t: n, kg, why: e.feel === 'l' ? 'Bilo je lako, pa cilj raste brže.' : secs ? 'Cilj je ispunjen. Dodaj 5 sekundi.' : 'Cilj je ispunjen. Dodaj po jedno ponavljanje.' };
@@ -231,6 +238,42 @@ export function lastOf(tr, x, before) {
 export function targetOf(tr, sl, x, key) {
   const prev = lastOf(tr, x, key);
   return prev ? { ...nextOf(tr, prev.e, sl), prev } : { t: sl.lo, kg: null, prev: null };
+}
+
+// Kardio od 100 kcal kao zagrevanje
+export const CARDIO_KCAL = 100;
+export const cardioDays = (tr, start, end) => Object.keys(tr.days).filter((k) => k >= start && k <= end && tr.days[k].cardio).length;
+
+// Vežbe grupisane u parove (ss = naizmenično sa sledećom)
+export function groupSlots(slots) {
+  const out = [];
+  let open = false;
+  for (const s of slots) {
+    if (open) out[out.length - 1].push(s); else out.push([s]);
+    open = s.ss === true;
+  }
+  return out;
+}
+
+// Procena trajanja tegova u minutima (bez kardija): rad, pauze, prelazak između vežbi i lakše serije pre teških
+const restSec = (r) => {
+  const a = (String(r || '').match(/\d+/g) || [60]).map(Number);
+  return (a.reduce((s, v) => s + v, 0) / a.length) * (/min/.test(r) ? 60 : 1);
+};
+export function durationOf(tr, slots) {
+  if (!slots.length) return 0;
+  let sec = 0, bars = 0;
+  for (const g of groupSlots(slots)) {
+    sec += 60; // prelazak i nameštanje
+    for (const s of g) {
+      const kind = exInfo(tr, s.x).kind, mid = (s.lo + s.hi) / 2;
+      const work = kind === 'sek' ? mid : s.x === 'sled' ? mid * 15 : Math.max(20, mid * 4 * (['bulgarian', 'lunge', 'db_row'].includes(s.x) ? 2 : 1));
+      sec += s.n * (work + (s === g[g.length - 1] ? restSec(s.rest) : 15));
+      if (kind === 'sip') bars++;
+    }
+  }
+  sec += bars ? 180 + (bars - 1) * 60 : 60;
+  return Math.round(sec / 60);
 }
 
 const n2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -300,6 +343,7 @@ export function trainingContext(tr, key) {
   const done = doneOf(tr, key).map((e) => `${exInfo(tr, e.x).name} ${goalText(exInfo(tr, e.x).kind, e.sets?.length || 0, Math.max(0, ...(e.sets || [])), e.kg)}`);
   parts.push(w ? `Trening tog dana: ${w.name}, urađeno ${p.done} od ${p.total} vežbi${done.length ? ` (${done.join('; ')})` : ''}.` : `Tog dana nema treninga u planu${done.length ? `, urađeno: ${done.join('; ')}` : ''}.`);
   const s = trainingStats(tr, addDays(key, -6), key);
+  if (tr.days[key]?.cardio) parts.push(`Urađeno i zagrevanje, kardio oko ${CARDIO_KCAL} kcal.`);
   parts.push(`Poslednjih 7 dana: ${workoutsWord(s.sessions)}, ${exercisesWord(s.exercises)}.`);
   return parts.join(' ');
 }
@@ -340,7 +384,8 @@ export function insightFactors(model, weeklyRows) {
   if (rows.length < 6) return { id: 'factors', title, need: `Potrebno je bar 6 celih nedelja sa merenjem težine (sada ${rows.length}).` };
   const tr = model.training;
   const hasTr = tr && Object.keys(tr.days).length;
-  const firstTr = hasTr ? weekStart(Object.keys(tr.days).sort()[0]) : null;
+  const trKeys = hasTr ? Object.keys(tr.days).filter((k) => doneOf(tr, k).length).sort() : [];
+  const firstTr = trKeys.length ? weekStart(trKeys[0]) : null;
   const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   const r0 = (v) => String(Math.round(v));
   const defs = [
