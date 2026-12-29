@@ -1,6 +1,6 @@
 # CalorieAPP — lična Android aplikacija
 
-Praćenje unetih kalorija, kalorija potrošenih na sobnom biciklu i jutarnje težine,
+Praćenje unetih kalorija, kalorija potrošenih na sobnom biciklu, jutarnje težine i treninga sa tegovima,
 sa nedeljnim/mesečnim pregledom, tabelama, statistikom i automatskim zaključcima.
 Svi podaci ostaju **samo na telefonu** (bez naloga). Internet koristi samo opcioni razgovor sa Claude-om.
 
@@ -41,6 +41,15 @@ Potrebno: Android 7.0 ili noviji.
   odlasku sa ekrana); neispravna vrednost se označi crveno i ne čuva se. Kartice na početnom ekranu imaju dugme
   „Sačuvaj” jer kartica posle čuvanja nestaje.
 
+**Trening** — plan za svih 7 dana u nedelji, prilagođen opremi teretane Kočović (Miljakovac):
+- *Dan*: spisak vežbi za taj dan. Za svaku vežbu Da/Ne, a kod „Da” kilaža, ponavljanja po seriji i ocena
+  (lako / taman / teško). Vežba može da se zameni za taj dan, a ceo dan može da postane drugi trening ili odmor.
+- Cilj za sledeći put se računa sam: kad sve serije dostignu cilj, dodaje se ponavljanje; na vrhu raspona raste
+  kilaža, a ponavljanja kreću od donje granice; ako mnogo fali, kilaža se malo spusti. Predlog može ručno da se promeni.
+- *Napredak*: kilaža ili ponavljanja kroz poslednje treninge za svaku vežbu i sledeći cilj.
+- *Plan*: izmena vežbi, serija, raspona ponavljanja, koraka kilaže i dana; dodavanje vežbi kojih nema na spisku.
+- Današnji trening se vidi i na ekranu Unos.
+
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude
 proceni kalorije po stavkama (+ proteini, UH, masti), a jednim dodirom se obrok dodaje u dnevni unos.
 Proteini obroka se automatski dodaju u dnevne proteine. Može da se ispravi („hleb je bio 3 parčeta” → „Zameni”), i može da se pita nešto („koliko još mogu danas?” —
@@ -53,6 +62,8 @@ nedeljama i po mesecima sa procenom potrošnje za svaki period.
 
 **Zaključci** — automatski iz tvojih podataka:
 - trenutni trend (kg nedeljno) i projekcija ka ciljnoj težini,
+- šta pomaže da težina pada: poredi nedelje sa manje kalorija, više proteina, bicikla i treninga,
+- trening i snaga: koliko treniraš, kod kojih vežbi snaga raste i šta to znači uz promenu težine,
 - procena tvoje dnevne potrošnje bez bicikla (koliko možeš da jedeš da težina stoji),
 - periodi gojenja i mršavljenja: od kad do kad, koliko kg, prosečan unos u tom periodu,
 - veza nedeljnog unosa i promene težine (pri kom unosu ti težina stoji),
@@ -134,10 +145,11 @@ npm run apk          # vite build + cap sync + gradle assembleRelease
 Struktura:
 - `src/main.js` — aplikacija, navigacija, podsetnici pri pokretanju/povratku
 - `src/store.js` — lokalno skladište (Capacitor Preferences)
+- `src/training.js` — katalog vežbi, plan, napredovanje i zaključci o treningu; `src/views/training.js` — ekran
 - `src/analysis.js` — trend, procena potrošnje, periodi, tabele, zaključci
 - `src/reminders.js` — lokalna obaveštenja
 - `src/io.js` — uvoz/izvoz CSV i JSON
 - `src/ai.js` — Claude (Anthropic SDK): prompt, JSON šema odgovora, čuvanje razgovora
 - `src/views/chat.js` — ekran za razgovor i dodavanje obroka
-- `src/views/*` — ekrani (Unos, Tabelarni unos, Pregled, Zaključci, Podešavanja)
+- `src/views/*` — ekrani (Unos, Trening, Tabelarni unos, Pregled, Zaključci, Podešavanja)
 - `android/` — Capacitor Android projekat (ikonice, dozvole, potpisivanje)

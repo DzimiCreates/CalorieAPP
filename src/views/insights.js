@@ -5,7 +5,7 @@ import { ChartBox, scatterConfig } from '../charts.js';
 import { Table } from '../ui.js';
 
 const ICONS = {
-  trend: '📈', maint: '🔥', segments: '⚖️', protein: '🥩', relation: '🔗', nextday: '🌅', wtime: '⏰', weekdays: '📅', bike: '🚴', consistency: '✅', overview: '📋',
+  trend: '📈', factors: '🧭', training: '🏋️', maint: '🔥', segments: '⚖️', protein: '🥩', relation: '🔗', nextday: '🌅', wtime: '⏰', weekdays: '📅', bike: '🚴', consistency: '✅', overview: '📋',
 };
 
 function InsightCard({ ins }) {
@@ -22,8 +22,8 @@ function InsightCard({ ins }) {
   </div>`;
 }
 
-export function InsightsView({ model }) {
-  const insights = useMemo(() => buildInsights(model), [model]);
+export function InsightsView({ model, training }) {
+  const insights = useMemo(() => buildInsights({ ...model, training }), [model, training]);
   if (model.empty) {
     return html`<div class="empty"><div class="big">💡</div><p>Zaključci se pojavljuju kada se skupi bar par nedelja podataka.</p></div>`;
   }

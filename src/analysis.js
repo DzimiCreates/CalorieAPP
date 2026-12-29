@@ -4,6 +4,7 @@ import {
   addDays, diffDays, weekday, weekStart, monthStart, monthEnd, addMonths, todayKey, timeToHours,
   fmtMedium, fmtWeekRange, fmtMonth, WEEKDAYS, WEEKDAYS_SHORT, WEEKDAYS_INSTR,
 } from './dates.js';
+import { insightTraining, insightFactors } from './training.js';
 import { isNum, fmtKcal, fmtKg, fmtKg2, fmtPct, fmtHour, daysWord, fmtNum } from './format.js';
 
 // ---------- statistika ----------
@@ -642,7 +643,8 @@ function insightConsistency(model) {
 
 export function buildInsights(model) {
   if (model.empty) return [];
-  const fns = [insightTrend, insightMaintenance, insightSegments, insightProtein, insightWeeklyRelation, insightNextMorning, insightWeighTime, insightWeekdays, insightBike, insightConsistency, insightOverview];
+  const factors = (m) => insightFactors(m, weeklyRows);
+  const fns = [insightTrend, factors, insightTraining, insightMaintenance, insightSegments, insightProtein, insightWeeklyRelation, insightNextMorning, insightWeighTime, insightWeekdays, insightBike, insightConsistency, insightOverview];
   const out = [];
   for (const f of fns) {
     try {

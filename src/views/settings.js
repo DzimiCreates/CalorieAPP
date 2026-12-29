@@ -149,9 +149,9 @@ function Import({ state }) {
   }
 
   async function doImport() {
-    if (!parsed?.count) return;
+    if (!parsed?.count && !parsed?.json?.training) return;
     if (parsed.json) {
-      if (!confirm(`Vratiti rezervnu kopiju? Trenutni podaci (${Object.keys(state.days).length} dana) biće ZAMENJENI sa ${parsed.count} dana iz kopije.`)) return;
+      if (!confirm(`Vratiti rezervnu kopiju? Trenutni podaci (${Object.keys(state.days).length} dana) biće ZAMENJENI sa ${parsed.count} dana iz kopije.${parsed.json.training ? ' Zamenjuju se i treninzi i plan.' : ' Treninzi ostaju, jer ih u ovoj kopiji nema.'}`)) return;
       await replaceAll(parsed.json);
     } else {
       await setMany(parsed.entries, 'merge');
@@ -170,7 +170,7 @@ function Import({ state }) {
       ${text && html`<button class="btn small secondary" onClick=${() => setText('')}>Očisti</button>`}
     </div>
     ${parsed && html`<div class="mt small">
-      ${parsed.count > 0
+      ${parsed.count > 0 || parsed.json?.training
         ? html`<p style="margin:0 0 6px">${parsed.json ? 'Rezervna kopija (JSON): ' : ''}Pronađeno <b>${parsed.count}</b> dana${keys.length ? ` (${fmtMedium(keys[0])} – ${fmtMedium(keys[keys.length - 1])})` : ''}.</p>`
         : html`<p style="margin:0 0 6px">Nije pronađen nijedan ispravan red.</p>`}
       ${!parsed.json && parsed.ncols > 0 && html`<div class="tablewrap colmap"><table>
@@ -185,13 +185,14 @@ function Import({ state }) {
       </table></div>
       <p class="note" style="margin-top:4px">Proveri prve redove: iznad svake kolone piše kako će biti uvezena.</p>`}
       ${parsed.errors.length > 0 && html`<details><summary>${parsed.errors.length} upozorenja</summary><div class="tiny muted">${parsed.errors.slice(0, 30).map((e) => html`<div>${e}</div>`)}</div></details>`}
-      ${parsed.count > 0 && html`<button class="btn block mt" onClick=${doImport}>${parsed.json ? 'Vrati rezervnu kopiju' : `Uvezi ${parsed.count} dana`}</button>`}
+      ${(parsed.count > 0 || parsed.json?.training) && html`<button class="btn block mt" onClick=${doImport}>${parsed.json ? 'Vrati rezervnu kopiju' : `Uvezi ${parsed.count} dana`}</button>`}
     </div>`}
   </div>`;
 }
 
 function Export({ state }) {
   const n = Object.keys(state.days).length;
+  const nt = Object.keys(state.training.days).length;
   const run = async (fn) => {
     try {
       const r = await fn();
@@ -202,13 +203,13 @@ function Export({ state }) {
   };
   return html`<div class="card">
     <h2>📤 Izvoz i rezervna kopija</h2>
-    <p class="small muted" style="margin-top:0">Podaci (${n} dana) se čuvaju samo na ovom telefonu. Povremeno napravi rezervnu kopiju (npr. pošalji je sebi ili sačuvaj na Drive).</p>
+    <p class="small muted" style="margin-top:0">Podaci (${n} dana${nt ? `, treninzi za ${nt} dana` : ''}) se čuvaju samo na ovom telefonu. Povremeno napravi rezervnu kopiju (npr. pošalji je sebi ili sačuvaj na Drive).</p>
     <div class="row wrap">
-      <button class="btn small" disabled=${!n} onClick=${() => run(() => shareFile(backupName('json'), exportJson(), 'application/json'))}>Rezervna kopija (JSON)</button>
+      <button class="btn small" disabled=${!n && !nt && !state.training.plan} onClick=${() => run(() => shareFile(backupName('json'), exportJson(), 'application/json'))}>Rezervna kopija (JSON)</button>
       <button class="btn small secondary" disabled=${!n} onClick=${() => run(() => shareFile(backupName('csv'), toCsv(state.days), 'text/csv'))}>Tabela (CSV)</button>
-      ${isNative() && html`<button class="btn small secondary" disabled=${!n} onClick=${() => run(() => saveToDocuments(backupName('json'), exportJson()))}>Sačuvaj u Documents</button>`}
+      ${isNative() && html`<button class="btn small secondary" disabled=${!n && !nt && !state.training.plan} onClick=${() => run(() => saveToDocuments(backupName('json'), exportJson()))}>Sačuvaj u Documents</button>`}
     </div>
-    <p class="note">Kopija se vraća preko „Uvoz” iznad (izaberi .json fajl).</p>
+    <p class="note">U JSON kopiji su i treninzi i plan; CSV ima samo kalorije, proteine, bicikl i težinu. Kopija se vraća preko „Uvoz” iznad (izaberi .json fajl).</p>
   </div>`;
 }
 
@@ -242,6 +243,6 @@ export function SettingsView({ state }) {
     <${Import} state=${state} />
     <${Export} state=${state} />
     <${Advanced} state=${state} />
-    <p class="note center">CalorieAPP v1.7 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
+    <p class="note center">CalorieAPP v1.8 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
   `;
 }

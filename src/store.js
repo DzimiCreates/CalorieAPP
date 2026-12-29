@@ -1,6 +1,7 @@
 // Lokalno skladište podataka. Na telefonu: Capacitor Preferences (Android SharedPreferences),
 // u pregledaču: localStorage. Svi podaci ostaju na uređaju.
 import { Preferences } from '@capacitor/preferences';
+import { cleanTraining, planOf } from './training.js';
 
 // Ključevi zadržavaju staro ime (pre preimenovanja u CalorieAPP) da bi postojeći podaci ostali posle ažuriranja.
 const KEY = 'kalorije-data-v1';
@@ -16,7 +17,7 @@ export const DEFAULT_SETTINGS = {
   sex: null,
 };
 
-let state = { days: {}, settings: { ...DEFAULT_SETTINGS } };
+let state = { days: {}, settings: { ...DEFAULT_SETTINGS }, training: cleanTraining(null) };
 let version = 0;
 const listeners = new Set();
 
@@ -48,7 +49,7 @@ export async function load() {
   if (raw) {
     try {
       const d = JSON.parse(raw);
-      state = { days: cleanDays(d.days || {}), settings: { ...DEFAULT_SETTINGS, ...(d.settings || {}) } };
+      state = { days: cleanDays(d.days || {}), settings: { ...DEFAULT_SETTINGS, ...(d.settings || {}) }, training: cleanTraining(d.training) };
     } catch (e) {
       console.error('Neispravni podaci', e);
     }
@@ -163,6 +164,41 @@ export async function removeMeal(key, id) {
   await setDay(key, patch);
 }
 
+// ---------- trening ----------
+// Menja se pri svakom dodiru i kucanju, pa se na telefon snima posle kratke pauze (ili čim aplikacija ode u pozadinu).
+let trainTimer = null;
+export function flushTraining() {
+  if (!trainTimer) return Promise.resolve();
+  clearTimeout(trainTimer);
+  trainTimer = null;
+  return persist();
+}
+function setTraining(training) {
+  state = { ...state, training };
+  emit();
+  clearTimeout(trainTimer);
+  trainTimer = setTimeout(flushTraining, 500);
+}
+
+// fn menja kopiju zapisa za dan: { w, ex }
+export function editTrainingDay(key, fn) {
+  const d = structuredClone(state.training.days[key] || {});
+  d.ex ??= {};
+  fn(d);
+  if (!Object.keys(d.ex).length) delete d.ex;
+  const days = { ...state.training.days };
+  if (Object.keys(d).length) days[key] = d;
+  else delete days[key];
+  setTraining({ ...state.training, days });
+}
+
+// fn menja kopiju plana; bez izmena važi podrazumevani plan
+export function editPlan(fn) {
+  const plan = structuredClone(planOf(state.training));
+  fn(plan);
+  setTraining({ ...state.training, plan });
+}
+
 export async function setSettings(patch) {
   state = { ...state, settings: { ...state.settings, ...patch } };
   emit();
@@ -170,13 +206,15 @@ export async function setSettings(patch) {
 }
 
 export async function replaceAll(data) {
-  state = { days: cleanDays(data.days || {}), settings: { ...DEFAULT_SETTINGS, ...(data.settings || state.settings) } };
+  // kopija iz verzije bez treninga ne briše treninge koji su već u telefonu
+  const training = data.training ? cleanTraining(data.training) : state.training;
+  state = { days: cleanDays(data.days || {}), settings: { ...DEFAULT_SETTINGS, ...(data.settings || state.settings) }, training };
   emit();
   await persist();
 }
 
 export async function clearAll() {
-  state = { days: {}, settings: state.settings };
+  state = { days: {}, settings: state.settings, training: cleanTraining(null) };
   emit();
   await persist();
 }

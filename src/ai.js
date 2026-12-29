@@ -5,6 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Preferences } from '@capacitor/preferences';
 import { fmtLong, nowTime, todayKey } from './dates.js';
 import { isNum, fmtKcal } from './format.js';
+import { trainingContext } from './training.js';
 
 const KEY_PREF = 'kalorije-anthropic-key';
 const MODEL_PREF = 'kalorije-anthropic-model';
@@ -60,7 +61,7 @@ Kako procenjuješ:
 
 Razgovor:
 - Ako korisnik ispravi količinu ili stavku prethodnog obroka, vrati CEO ispravljen obrok (sve stavke), ne samo razliku, i u "reply" reci šta si promenio.
-- Ako poruka nije opis hrane (pitanje o ishrani, "koliko još smem danas" i slično), odgovori u "reply" i stavi "meal": null. Za takva pitanja koristi kontekst aplikacije iz poruke (koliko je već uneto danas, bicikl, procenjena potrošnja).
+- Ako poruka nije opis hrane (pitanje o ishrani, "koliko još smem danas" i slično), odgovori u "reply" i stavi "meal": null. Za takva pitanja koristi kontekst aplikacije iz poruke (koliko je već uneto danas, bicikl, trening sa tegovima, procenjena potrošnja). Kalorije sa treninga ne dodaji posebno: već su u procenjenoj potrošnji.
 - Ako veličina porcije bitno menja rezultat, daj procenu i u "reply" postavi jedno kratko pitanje.
 - "reply" piši prijateljski, na srpskom latinicom, najviše 2–3 kratke rečenice, bez markdown-a i bez ponavljanja stavki (one se prikazuju posebno).
 - "title" je kratak naziv obroka, npr. "Doručak", "Ručak: pasulj", "Užina".`;
@@ -119,6 +120,8 @@ export function contextText(state, date, maint) {
   const pt = state.settings.proteinTarget ?? 1.6;
   const lastW = Object.keys(state.days).sort().reverse().map((k) => state.days[k].weight).find(isNum);
   parts.push(`Cilj proteina: ${pt} g/kg${isNum(lastW) ? ` (≈ ${Math.round(pt * lastW)} g/dan pri težini ${lastW} kg)` : ''}.`);
+  const train = trainingContext(state.training, date);
+  if (train) parts.push(train);
   return `[Kontekst aplikacije — ${parts.join(' ')}]`;
 }
 

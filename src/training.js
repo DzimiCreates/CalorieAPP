@@ -1,0 +1,379 @@
+// Trening: katalog vežbi, nedeljni plan (oprema teretane Kočović, Miljakovac), napredovanje i analiza.
+// Podaci: state.training = { days: { [datum]: { w, ex: { [mesto]: vežba } } }, plan: null | { w, custom } }
+//   w  = id treninga za taj dan ('R' = odmor); bez w važi trening iz plana za taj dan u nedelji
+//   ex = { x: id vežbe, done: true|false, t: cilj, kg, sets: [ponavljanja], feel: 'l'|'o'|'t', next: { t, kg } }
+import { addDays, diffDays, weekday, weekStart, todayKey } from './dates.js';
+import { isNum, fmtNum, plural } from './format.js';
+
+// Vrste: sip = šipka, buc = bučice, mas = mašina ili sajla, tel = telesna težina, sek = na vreme
+export const CATALOG = {
+  hang_clean: ['Nabačaj iz visa', 'sip', 'Olimpijska'],
+  power_clean: ['Nabačaj sa poda', 'sip', 'Olimpijska'],
+  hang_snatch: ['Trzaj iz visa', 'sip', 'Olimpijska'],
+  high_pull: ['Visoko povlačenje šipke', 'sip', 'Olimpijska'],
+  db_clean: ['Nabačaj bučicama', 'buc', 'Olimpijska'],
+  thruster: ['Traster šipkom', 'sip', 'Traster i potisci'],
+  db_thruster: ['Traster bučicama', 'buc', 'Traster i potisci'],
+  push_press: ['Potisak sa zamahom iz nogu', 'sip', 'Traster i potisci'],
+  ohp: ['Vojnički potisak', 'sip', 'Traster i potisci'],
+  db_ohp: ['Potisak bučicama iznad glave', 'buc', 'Traster i potisci'],
+  sh_machine: ['Potisak za ramena na mašini', 'mas', 'Traster i potisci'],
+  front_squat: ['Prednji čučanj', 'sip', 'Noge'],
+  back_squat: ['Zadnji čučanj', 'sip', 'Noge'],
+  goblet: ['Goblet čučanj', 'mas', 'Noge'],
+  leg_press: ['Nožna presa 45°, kilaža diskova', 'mas', 'Noge'],
+  bulgarian: ['Bugarski čučanj', 'buc', 'Noge'],
+  lunge: ['Iskorak bučicama', 'buc', 'Noge'],
+  leg_ext: ['Ekstenzija nogu na mašini', 'mas', 'Noge'],
+  leg_curl: ['Fleksija nogu na mašini', 'mas', 'Noge'],
+  calf: ['Listovi', 'mas', 'Noge'],
+  deadlift: ['Mrtvo dizanje', 'sip', 'Mrtvo i zadnja loža'],
+  hex_dl: ['Mrtvo dizanje, heksagonalna šipka', 'mas', 'Mrtvo i zadnja loža'],
+  rdl: ['Rumunsko mrtvo dizanje', 'sip', 'Mrtvo i zadnja loža'],
+  db_rdl: ['Rumunsko mrtvo bučicama', 'buc', 'Mrtvo i zadnja loža'],
+  hip_thrust: ['Podizanje kukova sa šipkom', 'sip', 'Mrtvo i zadnja loža'],
+  hip_machine: ['Podizanje kukova na mašini', 'mas', 'Mrtvo i zadnja loža'],
+  hyper: ['Hiperekstenzija', 'tel', 'Mrtvo i zadnja loža'],
+  bench: ['Bench press', 'sip', 'Grudi'],
+  db_bench: ['Potisak bučicama na ravnoj klupi', 'buc', 'Grudi'],
+  incline: ['Kosi potisak bučicama', 'buc', 'Grudi'],
+  chest_press: ['Potisak za grudi na mašini', 'mas', 'Grudi'],
+  pec: ['Razvlačenje na mašini', 'mas', 'Grudi'],
+  dips: ['Propadanja', 'tel', 'Grudi'],
+  pullup: ['Zgibovi', 'tel', 'Leđa'],
+  lat: ['Lat mašina', 'mas', 'Leđa'],
+  lat_plate: ['Lat mašina sa diskovima', 'mas', 'Leđa'],
+  pullover: ['Pulover na Nautilus mašini', 'mas', 'Leđa'],
+  bb_row: ['Veslanje šipkom u pretklonu', 'sip', 'Leđa'],
+  db_row: ['Veslanje bučicom', 'buc', 'Leđa'],
+  cable_row: ['Veslanje na sajli, sedeći', 'mas', 'Leđa'],
+  mach_row: ['Veslanje na mašini', 'mas', 'Leđa'],
+  lateral: ['Odručenje bučicama', 'buc', 'Ramena, sitno'],
+  face_pull: ['Povlačenje sajle ka licu', 'mas', 'Ramena, sitno'],
+  rev_fly: ['Zadnje rame na mašini', 'mas', 'Ramena, sitno'],
+  curl: ['Biceps šipkom', 'sip', 'Ruke'],
+  db_curl: ['Biceps bučicama', 'buc', 'Ruke'],
+  hammer: ['Čekić pregib', 'buc', 'Ruke'],
+  pushdown: ['Triceps na sajli', 'mas', 'Ruke'],
+  oh_tri: ['Triceps iza glave na sajli', 'mas', 'Ruke'],
+  plank: ['Plank', 'sek', 'Trup'],
+  leg_raise: ['Podizanje nogu u visu', 'tel', 'Trup'],
+  cable_crunch: ['Pregib trupa na sajli', 'mas', 'Trup'],
+  farmer: ['Farmerov hod', 'sek', 'Trup'],
+  sled: ['Guranje sanki, dužine staze', 'mas', 'Kondicija'],
+};
+export const KINDS = { mas: 'Mašina ili sajla', sip: 'Šipka', buc: 'Bučice', tel: 'Telesna težina', sek: 'Na vreme' };
+export const KG_LABEL = { sip: 'Kilaža ukupno, sa šipkom', buc: 'Kilaža po bučici', mas: 'Kilaža', tel: 'Dodatna kilaža (opciono)' };
+const STEP = { sip: 2.5, buc: 2.5, mas: 5, tel: 2.5, sek: 5 };
+const BAR_KG = 20;
+
+const S = (id, x, n, lo, hi, rest, step) => ({ id, x, n, lo, hi, rest, ...(step ? { step } : {}) });
+// day: 1 = ponedeljak … 7 = nedelja, 0 = bez dana
+export const DEFAULT_PLAN = {
+  w: [
+    { id: 'A', name: 'Nabačaj i noge', day: 1, s: [S('a1', 'hang_clean', 5, 3, 5, '2–3 min'), S('a2', 'front_squat', 4, 5, 8, '2–3 min'), S('a3', 'leg_press', 3, 10, 12, '2 min', 10), S('a4', 'leg_curl', 3, 10, 12, '90 s'), S('a5', 'calf', 3, 12, 15, '60 s')] },
+    { id: 'B', name: 'Grudi i leđa, teško', day: 2, s: [S('b1', 'bench', 4, 5, 8, '2–3 min'), S('b2', 'bb_row', 4, 6, 10, '2 min'), S('b3', 'incline', 3, 8, 12, '90 s'), S('b4', 'pullup', 4, 5, 10, '2 min'), S('b6', 'pushdown', 3, 10, 15, '60 s', 2.5)] },
+    { id: 'E', name: 'Ramena i ruke', day: 3, s: [S('e1', 'sh_machine', 3, 8, 12, '90 s'), S('e2', 'lateral', 4, 12, 15, '60 s', 1), S('e3', 'rev_fly', 3, 12, 15, '60 s'), S('e4', 'db_curl', 3, 8, 12, '60 s'), S('e5', 'oh_tri', 3, 10, 15, '60 s', 2.5), S('e6', 'hammer', 2, 10, 12, '60 s')] },
+    { id: 'C', name: 'Mrtvo dizanje', day: 4, s: [S('c1', 'deadlift', 4, 4, 6, '3 min', 5), S('c2', 'bulgarian', 3, 8, 10, '2 min'), S('c4', 'leg_ext', 3, 10, 15, '90 s'), S('c5', 'hyper', 3, 10, 15, '60 s'), S('c6', 'leg_raise', 3, 8, 15, '60 s')] },
+    { id: 'D', name: 'Traster i sanke', day: 5, s: [S('d1', 'thruster', 4, 5, 8, '2–3 min'), S('d6', 'sled', 5, 2, 4, '90 s', 10), S('d7', 'farmer', 3, 30, 60, '90 s'), S('d8', 'cable_crunch', 3, 12, 15, '60 s')] },
+    { id: 'F', name: 'Grudi i leđa, mašine', day: 6, s: [S('f1', 'chest_press', 3, 10, 15, '90 s'), S('f2', 'lat_plate', 3, 10, 15, '90 s'), S('f3', 'pec', 3, 12, 15, '60 s'), S('f4', 'mach_row', 3, 10, 15, '90 s'), S('f5', 'pullover', 2, 12, 15, '60 s')] },
+    { id: 'G', name: 'Lagani dan', day: 7, note: '30–45 minuta laganog bicikla ili hodanja, pa 10 minuta istezanja. Ovaj dan služi da se oporaviš za ponedeljak.', s: [S('g1', 'face_pull', 2, 15, 20, '60 s', 2.5), S('g2', 'plank', 3, 40, 75, '60 s')] },
+  ],
+  custom: {},
+};
+
+// ---------- čišćenje podataka (učitavanje, rezervna kopija) ----------
+
+const pos = (v) => (isNum(v) && v >= 0 ? v : null);
+const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function cleanEx(e) {
+  if (!isObj(e) || typeof e.x !== 'string' || !e.x) return null;
+  const out = { x: e.x };
+  if (typeof e.done === 'boolean') out.done = e.done;
+  if (pos(e.t)) out.t = e.t;
+  if (pos(e.kg) !== null) out.kg = e.kg;
+  if (Array.isArray(e.sets) && e.sets.length) out.sets = e.sets.slice(0, 20).map((v) => pos(v) ?? 0);
+  if (e.feel === 'l' || e.feel === 't') out.feel = e.feel;
+  if (isObj(e.next) && pos(e.next.t)) out.next = { t: e.next.t, kg: pos(e.next.kg) };
+  return out;
+}
+
+function cleanTDay(d) {
+  const out = {};
+  if (typeof d?.w === 'string' && d.w) out.w = d.w;
+  const ex = {};
+  if (isObj(d?.ex)) for (const [id, e] of Object.entries(d.ex)) { const c = cleanEx(e); if (c) ex[id] = c; }
+  if (Object.keys(ex).length) out.ex = ex;
+  return out;
+}
+
+function cleanPlan(p) {
+  if (!isObj(p) || !Array.isArray(p.w) || !p.w.length) return null;
+  const whole = (v, d) => Math.max(1, Math.round(pos(v) || d));
+  const w = p.w.filter((q) => isObj(q) && typeof q.id === 'string' && Array.isArray(q.s)).map((q) => ({
+    id: q.id, name: text(q.name, 60), day: Number.isInteger(q.day) && q.day >= 0 && q.day <= 7 ? q.day : 0,
+    ...(q.note ? { note: text(q.note, 300) } : {}),
+    s: q.s.filter((s) => isObj(s) && typeof s.id === 'string' && typeof s.x === 'string').map((s) => {
+      const lo = whole(s.lo, 8);
+      return { id: s.id, x: s.x, n: Math.min(12, whole(s.n, 3)), lo, hi: Math.max(lo, whole(s.hi, 12)), rest: text(s.rest, 20), ...(pos(s.step) ? { step: s.step } : {}) };
+    }),
+  }));
+  if (!w.length) return null;
+  const custom = {};
+  if (isObj(p.custom)) for (const [id, c] of Object.entries(p.custom)) if (isObj(c) && c.n) custom[id] = { n: String(c.n).slice(0, 60), k: STEP[c.k] ? c.k : 'mas' };
+  return { w, custom };
+}
+
+export function cleanTraining(t) {
+  const days = {};
+  if (isObj(t?.days)) {
+    for (const [k, d] of Object.entries(t.days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const c = cleanTDay(d);
+      if (Object.keys(c).length) days[k] = c;
+    }
+  }
+  return { days, plan: cleanPlan(t?.plan) };
+}
+
+// ---------- čitanje ----------
+
+export const planOf = (tr) => tr.plan || DEFAULT_PLAN;
+export const wdOf = (key) => weekday(key) || 7;
+
+export function exInfo(tr, id) {
+  const c = planOf(tr).custom?.[id];
+  if (c) return { name: c.n, kind: c.k, group: 'Moje vežbe' };
+  const q = CATALOG[id];
+  return q ? { name: q[0], kind: q[1], group: q[2] } : { name: 'Obrisana vežba', kind: 'mas', group: 'Ostalo' };
+}
+
+export const stepOf = (sl, kind) => pos(sl.step) || STEP[kind];
+const exOf = (tr, key) => Object.values(tr.days[key]?.ex || {});
+export const doneOf = (tr, key) => exOf(tr, key).filter((e) => e.done === true);
+export const hit = (e) => (e.sets || []).length > 0 && e.sets.every((v) => v >= (e.t || 0));
+
+export function workoutOf(tr, key) {
+  const w = tr.days[key]?.w;
+  if (w === 'R') return null;
+  const p = planOf(tr).w;
+  return (w ? p.find((q) => q.id === w) : p.find((q) => q.day === wdOf(key))) || null;
+}
+
+const planSlotFor = (tr, x) => planOf(tr).w.flatMap((w) => w.s).find((s) => s.x === x) || null;
+
+// Mesta u treningu za dan; urađene vežbe ostaju vidljive i kad ih više nema u planu
+export function slotsOf(tr, key) {
+  const out = (workoutOf(tr, key)?.s || []).slice();
+  for (const [id, e] of Object.entries(tr.days[key]?.ex || {})) {
+    if (e.done !== true || out.some((s) => s.id === id)) continue;
+    const p = planSlotFor(tr, e.x);
+    const lo = p?.lo ?? e.t ?? 5;
+    out.push({ id, x: e.x, n: e.sets?.length || 3, lo, hi: p?.hi ?? lo + 3, ...(p?.step ? { step: p.step } : {}) });
+  }
+  return out;
+}
+
+export function dayProgress(tr, key) {
+  const slots = slotsOf(tr, key);
+  const ex = tr.days[key]?.ex || {};
+  return {
+    total: slots.length,
+    done: slots.filter((s) => ex[s.id]?.done === true).length,
+    marked: slots.filter((s) => typeof ex[s.id]?.done === 'boolean').length,
+  };
+}
+
+// ---------- napredovanje: prvo ponavljanja do vrha raspona, pa veća kilaža ----------
+
+export function suggest(tr, e, sl) {
+  const kind = exInfo(tr, e.x).kind;
+  const secs = kind === 'sek';
+  const st = stepOf(sl, kind);
+  const t = e.t || sl.lo;
+  const kg = secs ? null : e.kg ?? null;
+  const sets = e.sets || [];
+  if (!sets.length) return { t, kg, why: 'Isti cilj.' };
+  const min = Math.min(...sets);
+  const sum = sets.reduce((a, b) => a + b, 0);
+  if (min >= t) {
+    if (e.feel === 't') return { t, kg, why: 'Cilj je ispunjen, ali je bilo teško. Još jednom isto, pa napred.' };
+    const n = Math.max(t, min) + (e.feel === 'l' ? 2 : 1) * (secs ? 5 : 1);
+    if (n > sl.hi && kg) return { t: sl.lo, kg: kg + st, why: `Vrh raspona je dostignut (${sl.hi}). Veća kilaža, a ponavljanja kreću od ${sl.lo}.` };
+    return { t: n, kg, why: e.feel === 'l' ? 'Bilo je lako, pa cilj raste brže.' : secs ? 'Cilj je ispunjen. Dodaj 5 sekundi.' : 'Cilj je ispunjen. Dodaj po jedno ponavljanje.' };
+  }
+  if (sum < t * sets.length * 0.8) {
+    if (!kg) return { t: Math.max(1, Math.round(sum / sets.length)), kg, why: 'Cilj je spušten na ono što je sad realno.' };
+    const down = Math.max(Math.min(st, kg), Math.round((kg * 0.07) / st) * st);
+    return kg - down > 0
+      ? { t, kg: kg - down, why: 'Falilo je dosta ponavljanja. Malo lakše, pa opet napred.' }
+      : { t, kg, why: 'Falilo je dosta ponavljanja. Isti cilj još jednom.' };
+  }
+  return { t, kg, why: 'Malo je falilo. Isti cilj još jednom.' };
+}
+
+export function nextOf(tr, e, sl) {
+  const s = suggest(tr, e, sl);
+  return e.next ? { t: e.next.t, kg: e.next.kg ?? s.kg, why: 'Cilj koji si ručno podesio.', manual: true } : s;
+}
+
+export function lastOf(tr, x, before) {
+  for (const key of Object.keys(tr.days).sort().reverse()) {
+    if (key >= before) continue;
+    const e = doneOf(tr, key).find((q) => q.x === x);
+    if (e) return { key, e };
+  }
+  return null;
+}
+
+export function targetOf(tr, sl, x, key) {
+  const prev = lastOf(tr, x, key);
+  return prev ? { ...nextOf(tr, prev.e, sl), prev } : { t: sl.lo, kg: null, prev: null };
+}
+
+const n2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+export const goalText = (kind, n, t, kg) => (kind === 'sek' ? `${n} × ${n2(t)} s` : `${n} × ${n2(t)}${kg ? ` sa ${n2(kg)} kg` : ''}`);
+
+// Diskovi po strani za šipku od 20 kg
+export function platesFor(kg) {
+  if (!isNum(kg) || kg < BAR_KG) return null;
+  let r = (kg - BAR_KG) / 2;
+  const out = [];
+  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (r >= p - 1e-9) { out.push(p); r -= p; }
+  return out;
+}
+
+export function history(tr) {
+  const h = {};
+  for (const key of Object.keys(tr.days).sort()) for (const e of doneOf(tr, key)) (h[e.x] ??= []).push({ key, e });
+  return h;
+}
+
+export const planSlotOr = (tr, e) => planSlotFor(tr, e.x) || { lo: e.t || 5, hi: (e.t || 5) + 3, n: e.sets?.length || 3 };
+
+// Previše teških ili nedovršenih vežbi u poslednjih 7 dana pre datog dana
+export function fatigue(tr, key) {
+  const es = [];
+  for (let i = 1; i <= 7; i++) es.push(...doneOf(tr, addDays(key, -i)));
+  const bad = es.filter((e) => e.feel === 't' || !hit(e)).length;
+  return es.length >= 10 && bad / es.length >= 0.4 ? { bad, total: es.length } : null;
+}
+
+export function trainingStats(tr, start, end) {
+  let sessions = 0, exercises = 0, hits = 0;
+  for (let k = start; k <= end; k = addDays(k, 1)) {
+    const d = doneOf(tr, k);
+    if (d.length) sessions++;
+    exercises += d.length;
+    hits += d.filter(hit).length;
+  }
+  return { sessions, exercises, hits };
+}
+
+// Procena snage: najbolja serija preračunata na jedno ponavljanje (Epley)
+const strength = (e) => (e.kg && e.sets?.length ? e.kg * (1 + Math.max(...e.sets) / 30) : null);
+
+// Promena snage u poslednjih 6 nedelja za vežbe sa kilažom, rađene bar 3 puta
+export function strengthChanges(tr, windowDays = 42) {
+  const from = addDays(todayKey(), -windowDays);
+  const out = [];
+  for (const [x, all] of Object.entries(history(tr))) {
+    if (exInfo(tr, x).kind === 'sek' || x === 'sled') continue;
+    const a = all.filter((q) => q.key >= from).map((q) => ({ key: q.key, v: strength(q.e), kg: q.e.kg })).filter((q) => q.v);
+    if (a.length < 3 || diffDays(a[0].key, a[a.length - 1].key) < 13) continue;
+    const first = a[0], last = a[a.length - 1];
+    out.push({ x, name: exInfo(tr, x).name, n: a.length, from: first.kg, to: last.kg, pct: last.v / first.v - 1 });
+  }
+  return out.sort((a, b) => b.pct - a.pct);
+}
+
+export const workoutsWord = (n) => `${n} ${plural(n, 'trening', 'treninga', 'treninga')}`;
+export const exercisesWord = (n) => `${n} ${plural(n, 'vežba', 'vežbe', 'vežbi')}`;
+
+// Kratak opis za razgovor sa Claude-om
+export function trainingContext(tr, key) {
+  if (!Object.keys(tr.days).length) return '';
+  const parts = [];
+  const w = workoutOf(tr, key), p = dayProgress(tr, key);
+  const done = doneOf(tr, key).map((e) => `${exInfo(tr, e.x).name} ${goalText(exInfo(tr, e.x).kind, e.sets?.length || 0, Math.max(0, ...(e.sets || [])), e.kg)}`);
+  parts.push(w ? `Trening tog dana: ${w.name}, urađeno ${p.done} od ${p.total} vežbi${done.length ? ` (${done.join('; ')})` : ''}.` : `Tog dana nema treninga u planu${done.length ? `, urađeno: ${done.join('; ')}` : ''}.`);
+  const s = trainingStats(tr, addDays(key, -6), key);
+  parts.push(`Poslednjih 7 dana: ${workoutsWord(s.sessions)}, ${exercisesWord(s.exercises)}.`);
+  return parts.join(' ');
+}
+
+// ---------- zaključci ----------
+
+export function insightTraining(model) {
+  const title = 'Trening i snaga';
+  const tr = model.training;
+  const keys = tr ? Object.keys(tr.days).filter((k) => doneOf(tr, k).length) : [];
+  if (!keys.length) return { id: 'training', title, need: 'Pojavljuje se kada na ekranu „Trening” označiš prve urađene vežbe.' };
+  const t = todayKey();
+  const s = trainingStats(tr, addDays(t, -27), t);
+  const lines = [`Poslednjih 28 dana: ${workoutsWord(s.sessions)}, ${exercisesWord(s.exercises)}${s.exercises ? `, cilj ispunjen u ${Math.round((s.hits / s.exercises) * 100)}% vežbi` : ''}.`];
+  const ch = strengthChanges(tr);
+  let level = 'info', table = null;
+  if (ch.length) {
+    const up = ch.filter((c) => c.pct > 0.01).length, down = ch.filter((c) => c.pct < -0.01).length;
+    lines.push(`Snaga u poslednjih 6 nedelja: raste u ${up}, pada u ${down} od ${exercisesWord(ch.length)} sa dovoljno podataka.`);
+    const end = model.trendLast, start = end ? addDays(end, -28) : null;
+    const dw = end && start >= model.trendFirst && diffDays(end, t) <= 14 ? model.trend.get(end) - model.trend.get(start) : null;
+    if (isNum(dw)) {
+      const kg = `${fmtNum(dw, 1, { sign: true })} kg za 4 nedelje`;
+      if (dw < -0.3 && up > down) { lines.push(`Težina pada (${kg}), a snaga raste. To je znak da gubiš mast i čuvaš mišiće.`); level = 'good'; }
+      else if (dw < -0.3 && down > up) { lines.push(`Težina pada (${kg}), ali pada i snaga. Manjak kalorija je možda prevelik ili nedostaje proteina i odmora.`); level = 'warn'; }
+      else if (dw > 0.3 && up > down) lines.push(`I težina (${kg}) i snaga rastu. Deo dobitka mogu biti mišići, ali za topljenje masti treba manji unos.`);
+    }
+    table = { head: ['Vežba', 'Kilaža', 'Snaga'], rows: ch.slice(0, 12).map((c) => [c.name, c.from === c.to ? n2(c.to) : `${n2(c.from)} → ${n2(c.to)}`, { v: `${fmtNum(c.pct * 100, 0, { sign: true })}%`, cls: c.pct > 0.01 ? 'down-good' : c.pct < -0.01 ? 'up-bad' : 'dim' }]) };
+  } else lines.push('Promena snage se računa kada neku vežbu sa kilažom uradiš bar 3 puta u razmaku od dve nedelje.');
+  return { id: 'training', title, level, lines, table, note: table ? 'Snaga = procena maksimuma za jedno ponavljanje iz najbolje serije, pa se računaju i kilaža i ponavljanja.' : null };
+}
+
+// Šta najviše pomaže: upoređuje nedelje sa više i sa manje svakog faktora
+export function insightFactors(model, weeklyRows) {
+  const title = 'Šta pomaže da težina pada';
+  const thisWeek = weekStart(todayKey());
+  const rows = weeklyRows(model).filter((w) => w.start < thisWeek && isNum(w.ratePerWeek) && w.span >= 6).slice(-26);
+  if (rows.length < 6) return { id: 'factors', title, need: `Potrebno je bar 6 celih nedelja sa merenjem težine (sada ${rows.length}).` };
+  const tr = model.training;
+  const hasTr = tr && Object.keys(tr.days).length;
+  const firstTr = hasTr ? weekStart(Object.keys(tr.days).sort()[0]) : null;
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const r0 = (v) => String(Math.round(v));
+  const defs = [
+    ['Manje kalorija', (w) => (w.nEaten >= 4 ? w.avgEaten : null), (v) => `${r0(v)} kcal`, -1],
+    ['Više proteina', (w) => (w.nProtein >= 4 ? w.avgProtein : null), (v) => `${r0(v)} g`, 1],
+    ['Više bicikla', (w) => (w.nBike >= 4 ? w.avgBike : null), (v) => `${r0(v)} kcal`, 1],
+    // pre prvog upisanog treninga nema podataka, pa se te nedelje ne računaju kao "bez treninga"
+    ['Više treninga', (w) => (firstTr && w.start >= firstTr ? trainingStats(tr, w.start, w.end).exercises : null), (v) => `${r0(v)} vežbi`, 1],
+  ];
+  const found = [], waiting = [];
+  for (const [name, get, unit, dir] of defs) {
+    const a = rows.map((w) => ({ v: get(w), r: w.ratePerWeek })).filter((q) => isNum(q.v)).sort((p, q) => p.v - q.v);
+    if (a.length < 6) { waiting.push(name.replace(/^\S+ /, '')); continue; }
+    const h = Math.floor(a.length / 2);
+    const lo = a.slice(0, h), hi = a.slice(-h);
+    const A = mean(lo.map((q) => q.v)), B = mean(hi.map((q) => q.v));
+    if (B - A < Math.max(1, B * 0.08)) { waiting.push(name.replace(/^\S+ /, '')); continue; }
+    const more = dir > 0 ? hi : lo, less = dir > 0 ? lo : hi;
+    found.push({ name, a: unit(dir > 0 ? B : A), b: unit(dir > 0 ? A : B), ra: mean(more.map((q) => q.r)), rb: mean(less.map((q) => q.r)) });
+  }
+  if (!found.length) return { id: 'factors', title, need: 'Nedelje su za sada previše slične da bi se videlo šta pravi razliku.' };
+  found.sort((p, q) => (p.ra - p.rb) - (q.ra - q.rb));
+  const top = found[0], diff = top.rb - top.ra;
+  const kg = (v) => fmtNum(v, 2, { sign: true });
+  const lines = [
+    diff >= 0.1
+      ? `Najveća razlika: ${top.name.toLowerCase()}. U takvim nedeljama (oko ${top.a}) težina se menjala ${kg(top.ra)} kg nedeljno, a u ostalim (oko ${top.b}) ${kg(top.rb)} kg.`
+      : 'Nijedna navika za sada ne pravi jasnu razliku u brzini kojom težina pada.',
+  ];
+  if (waiting.length) lines.push(`Još se ne vidi za: ${waiting.join(', ')}.`);
+  return {
+    id: 'factors', title, lines,
+    table: { head: ['Navika', 'Kad da', 'Kad ne', 'Razlika'], rows: found.map((q) => [q.name, `${kg(q.ra)} kg`, `${kg(q.rb)} kg`, { v: kg(q.ra - q.rb), cls: q.ra - q.rb < -0.05 ? 'down-good' : q.ra - q.rb > 0.05 ? 'up-bad' : 'dim' }]) },
+    note: `Na osnovu ${rows.length} nedelja; kg nedeljno po trendu. To je veza, ne dokaz: kad se menja više stvari odjednom, ne vidi se koja je presudila.`,
+  };
+}

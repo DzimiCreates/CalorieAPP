@@ -5,6 +5,7 @@ import { addDays, todayKey, entryDayKey, fmtLong, relativeLabel, nowTime, fmtSho
 import { isNum, parseNum, fmtKcal, fmtKg, fmtKg2, fmtNum } from '../format.js';
 import { netOf, trendAt } from '../analysis.js';
 import { Icon, toast, weightDeltaClass } from '../ui.js';
+import { TrainingSummaryCard } from './training.js';
 
 function NumField({ label, value, onInput, unit, placeholder, decimal, hint, onBlur }) {
   return html`<div class="field">
@@ -201,7 +202,7 @@ function DaySummary({ entry, maint, prevW, tr, goalUp }) {
 
 // ---------- ekran ----------
 
-export function EntryView({ state, model, maint, date, setDate, openBulk, openChat }) {
+export function EntryView({ state, model, maint, date, setDate, openBulk, openChat, openTraining }) {
   const calToday = todayKey();
   const current = entryDayKey();
   const isCurrent = date === current;
@@ -255,6 +256,7 @@ export function EntryView({ state, model, maint, date, setDate, openBulk, openCh
             <${DaySummary} entry=${entry} maint=${maint} prevW=${prevW} tr=${tr} goalUp=${goalUp} />
           </div>`
         : doneBits.length > 0 && html`<p class="small muted center done-line">✓ ${doneBits.join(' · ')}</p>`}
+      <${TrainingSummaryCard} tr=${state.training} date=${date} open=${openTraining} />
       <div class="center"><button class="linkbtn" onClick=${() => setEditAll(true)}>Izmeni unos ili raniji dani</button></div>
     `;
   }

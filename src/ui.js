@@ -21,6 +21,8 @@ export const Icon = {
   camera: () => svg('<path d="M14.5 4h-5L7.5 6.5H5A2 2 0 0 0 3 8.5v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2.5Z"/><circle cx="12" cy="13" r="3.5"/>'),
   send: () => svg('<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'),
   plus: () => svg('<path d="M12 5v14"/><path d="M5 12h14"/>'),
+  up: () => svg('<path d="m6 15 6-6 6 6"/>'),
+  dumbbell: () => svg('<path d="M6.5 6v12"/><path d="M17.5 6v12"/><path d="M3 9v6"/><path d="M21 9v6"/><path d="M6.5 12h11"/>'),
   x: () => svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
 };
 
