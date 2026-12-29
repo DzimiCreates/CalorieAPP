@@ -139,7 +139,9 @@ Podešavanja → **Rezervna kopija**:
 
 ## Nova verzija aplikacije
 
-APK je potpisan ključem iz `signing/`. **Čuvaj folder `signing/`** (nije u git-u jer je tajna) — samo APK potpisan istim ključem može da se
+APK je potpisan ključem iz `signing/`. Folder nije u ovom (javnom) repozitorijumu jer je tajna; čuva se u privatnom
+repozitorijumu vlasnika **DzimiCreates/CalorieAPP-private** (folder `signing/`) — pre builda ga kopiraj u koren projekta.
+Samo APK potpisan istim ključem može da se
 instalira preko postojeće aplikacije bez gubitka podataka. Ako ključ ne postoji, build pravi APK potpisan
 drugim ključem: tada napravi rezervnu kopiju, deinstaliraj staru verziju, instaliraj novu i vrati kopiju. Za svaku novu verziju povećaj `versionCode` u
 `android/app/build.gradle`.
