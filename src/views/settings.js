@@ -1,7 +1,8 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { setSettings, setMany, replaceAll, clearAll, exportJson } from '../store.js';
-import { parseImport, toCsv, shareFile, saveToDocuments, backupName, IMPORT_FIELDS } from '../io.js';
+import { parseImport, toCsv, shareFile, backupName, IMPORT_FIELDS } from '../io.js';
+import { getMeta, setMeta, getGithub, setGithub, testGithub, runBackup, fetchGithubBackup, hasData } from '../backup.js';
 import { isNative, permissionState, requestPermission, sendTest, pendingCount, scheduleReminders } from '../reminders.js';
 import { isNum, parseNum, fmtKg } from '../format.js';
 import { fmtMedium } from '../dates.js';
@@ -190,26 +191,136 @@ function Import({ state }) {
   </div>`;
 }
 
-function Export({ state }) {
+const fmtWhen = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}. u ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+function Backup({ state }) {
   const n = Object.keys(state.days).length;
-  const nt = Object.keys(state.training.days).length;
-  const run = async (fn) => {
-    try {
-      const r = await fn();
-      if (typeof r === 'string' && r.startsWith('Documents')) toast('Sačuvano: ' + r, 3500);
-    } catch (e) {
-      if (!/cancel/i.test(String(e?.message || e))) toast(String(e?.message || e), 4000);
-    }
+  const nt = Object.keys(state.training?.days || {}).length;
+  const any = hasData(state);
+  const [meta, setM] = useState(null);
+  const [saved, setSaved] = useState({ repo: '', token: '' });
+  const [repo, setRepo] = useState('');
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setM(await getMeta());
+    const g = await getGithub();
+    setSaved(g);
+    setRepo(g.repo || '');
+    setToken('');
   };
+  useEffect(() => { refresh(); }, []);
+  if (!meta) return null;
+  const upd = async (patch) => setM(await setMeta(patch));
+  const ghOn = !!(saved.repo && saved.token);
+
+  async function backupNow() {
+    setBusy(true);
+    const r = await runBackup('manual');
+    setBusy(false);
+    await refresh();
+    if (r.skipped === 'empty') return toast('Još nema podataka za kopiju');
+    if (r.skipped === 'no-target') return toast('Uključi bar jedno odredište (telefon ili GitHub)', 3000);
+    toast(r.allOk ? 'Rezervna kopija napravljena ✓' : r.anyOk ? 'Kopija je napravljena samo delimično — vidi detalje' : 'Rezervna kopija nije uspela — vidi detalje', 3500);
+  }
+  async function saveGh() {
+    const t = token.trim() || saved.token;
+    setBusy(true);
+    const res = await testGithub({ repo, token: t });
+    setBusy(false);
+    if (!res.ok) return toast(res.msg, 5000);
+    await setGithub({ repo: res.repo, token: t });
+    await refresh();
+    toast('GitHub povezan ✓ — pravim prvu kopiju…');
+    backupNow();
+  }
+  async function restoreGh() {
+    try {
+      setBusy(true);
+      const data = await fetchGithubBackup(saved);
+      setBusy(false);
+      const cnt = Object.keys(data.days).length;
+      const cntT = Object.keys(data.training?.days || {}).length;
+      if (!confirm(`Vratiti podatke iz GitHub kopije (${cnt} dana${cntT ? `, treninzi za ${cntT} dana` : ''})? Trenutni podaci na telefonu biće ZAMENJENI.`)) return;
+      await replaceAll(data);
+      toast(`Vraćeno ${cnt} dana ✓`);
+    } catch (e) {
+      setBusy(false);
+      toast(e.message, 4500);
+    }
+  }
+  async function removeGh() {
+    if (!confirm('Ukloniti GitHub podešavanje sa telefona? Kopije koje su već na GitHub-u ostaju.')) return;
+    await setGithub(null);
+    refresh();
+  }
+  const share = async (fn) => {
+    try { await fn(); } catch (e) { if (!/cancel/i.test(String(e?.message || e))) toast(String(e?.message || e), 4000); }
+  };
+  const res = meta.results || {};
+  const resLine = (label, r) => r && html`<div class=${'tiny ' + (r.ok ? 'ok-line' : 'err-line')}>${r.ok ? '✓' : '⚠️'} ${label}: ${r.ok ? r.where : r.msg}</div>`;
+  const nextAuto = meta.lastAt ? meta.lastAt + meta.intervalDays * 86400000 : null;
+
   return html`<div class="card">
-    <h2>📤 Izvoz i rezervna kopija</h2>
-    <p class="small muted" style="margin-top:0">Podaci (${n} dana${nt ? `, treninzi za ${nt} dana` : ''}) se čuvaju samo na ovom telefonu. Povremeno napravi rezervnu kopiju (npr. pošalji je sebi ili sačuvaj na Drive).</p>
-    <div class="row wrap">
-      <button class="btn small" disabled=${!n && !nt && !state.training.plan} onClick=${() => run(() => shareFile(backupName('json'), exportJson(), 'application/json'))}>Rezervna kopija (JSON)</button>
-      <button class="btn small secondary" disabled=${!n} onClick=${() => run(() => shareFile(backupName('csv'), toCsv(state.days), 'text/csv'))}>Tabela (CSV)</button>
-      ${isNative() && html`<button class="btn small secondary" disabled=${!n && !nt && !state.training.plan} onClick=${() => run(() => saveToDocuments(backupName('json'), exportJson()))}>Sačuvaj u Documents</button>`}
+    <h2>💾 Rezervna kopija</h2>
+    <p class="small" style="margin:0 0 4px">${meta.lastAt ? html`Poslednja kopija: <b>${fmtWhen(meta.lastAt)}</b>` : 'Još nije napravljena nijedna kopija.'}</p>
+    ${resLine('Telefon', res.phone)}
+    ${resLine('GitHub', res.github)}
+    <button class="btn block mt" disabled=${busy || !any} onClick=${backupNow}>${busy ? 'Radim…' : 'Napravi kopiju sada'}</button>
+
+    <div class="row mt">
+      <div class="spacer">Automatski
+        <div class="tiny muted">${meta.auto ? (nextAuto && nextAuto > Date.now() ? `sledeća posle ${fmtWhen(nextAuto)}, kad otvoriš aplikaciju` : 'pri sledećem otvaranju aplikacije') : 'isključeno'}</div>
+      </div>
+      <select class="txt" style="width:auto;padding:8px 10px" value=${String(meta.intervalDays)} disabled=${!meta.auto}
+        onChange=${(e) => { const v = Number(e.currentTarget.value); upd({ intervalDays: v }); }}>
+        ${[1, 3, 7, 14].map((d) => html`<option value=${String(d)}>svakih ${d} ${d === 1 ? 'dan' : 'dana'}</option>`)}
+      </select>
+      <${Switch} checked=${meta.auto} onChange=${(v) => upd({ auto: v })} />
     </div>
-    <p class="note">U JSON kopiji su i treninzi i plan; CSV ima samo kalorije, proteine, bicikl i težinu. Kopija se vraća preko „Uvoz” iznad (izaberi .json fajl).</p>
+
+    <div class="row mt">
+      <div class="spacer">Na telefonu
+        <div class="tiny muted">${isNative() ? `Documents/CalorieAPP — ostaje i ako se aplikacija obriše (čuva se poslednjih 12)` : 'samo u aplikaciji na telefonu'}</div>
+      </div>
+      <${Switch} checked=${meta.phone} onChange=${(v) => upd({ phone: v })} />
+    </div>
+
+    <details class="mt" open=${ghOn}>
+      <summary>GitHub (privatni repozitorijum) ${ghOn ? `— ${saved.repo} ✓` : '— nije podešeno'}</summary>
+      <div class="mt">
+        ${!ghOn && html`<ol class="small" style="padding-left:18px;margin:0 0 10px">
+          <li>Na GitHub-u napravi novi <b>privatni</b> repozitorijum, npr. <i>CalorieAPP-backup</i>.</li>
+          <li>GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token. Repository access: <i>Only select repositories</i> → taj repozitorijum. Permissions → Repository → <b>Contents: Read and write</b>.</li>
+          <li>Upiši repozitorijum i nalepi token ovde.</li>
+        </ol>`}
+        <div class="field">
+          <label>Repozitorijum</label>
+          <input class="txt" placeholder="DzimiCreates/CalorieAPP-backup" value=${repo} autocapitalize="off" onInput=${(e) => setRepo(e.currentTarget.value)} />
+        </div>
+        <div class="field">
+          <label>Token</label>
+          <input class="txt" type="password" autocomplete="off" placeholder=${saved.token ? 'sačuvan — ostavi prazno da ga zadržiš' : 'github_pat_...'} value=${token} onInput=${(e) => setToken(e.currentTarget.value)} />
+        </div>
+        <div class="row wrap">
+          <button class="btn small" disabled=${busy || !repo.trim() || !(token.trim() || saved.token)} onClick=${saveGh}>Sačuvaj i proveri</button>
+          ${ghOn && html`<button class="btn small secondary" disabled=${busy} onClick=${restoreGh}>Vrati iz GitHub-a</button>`}
+          ${ghOn && html`<button class="btn small danger" disabled=${busy} onClick=${removeGh}>Ukloni</button>`}
+        </div>
+        <p class="note">Svaka kopija je novi commit (backup/calorieapp.json i .csv), pa GitHub čuva i sve ranije verzije. Javni repozitorijum se odbija. Token ostaje samo na telefonu i nije deo rezervne kopije.</p>
+      </div>
+    </details>
+
+    <hr />
+    <div class="row wrap">
+      <button class="btn small secondary" disabled=${!any} onClick=${() => share(() => shareFile(backupName('json'), exportJson(), 'application/json'))}>Pošalji kopiju (JSON)</button>
+      <button class="btn small secondary" disabled=${!n} onClick=${() => share(() => shareFile(backupName('csv'), toCsv(state.days), 'text/csv'))}>Tabela (CSV)</button>
+    </div>
+    <p class="note">Kopija sadrži sve: unose${nt ? `, treninge za ${nt} dana` : ', treninge'} i plan. CSV ima samo kalorije, proteine, bicikl i težinu. „Pošalji” otvara deljenje (Drive, mejl…); kopija iz fajla se vraća preko „Uvoz” (izaberi .json fajl).</p>
   </div>`;
 }
 
@@ -238,11 +349,11 @@ function Advanced({ state }) {
 export function SettingsView({ state }) {
   return html`
     <${Reminders} state=${state} />
+    <${Backup} state=${state} />
     <${ClaudeCard} />
     <${Goal} state=${state} />
     <${Import} state=${state} />
-    <${Export} state=${state} />
     <${Advanced} state=${state} />
-    <p class="note center">CalorieAPP v1.8 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
+    <p class="note center">CalorieAPP v1.9 · podaci ostaju na telefonu; samo poruke za Claude idu ka Anthropic API-ju</p>
   `;
 }

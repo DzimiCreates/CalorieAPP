@@ -393,3 +393,6 @@ body.kb .composer { bottom: 0; }
 .slot-nums input { padding: 8px; text-align: center; color: var(--text); font-size: 15px; }
 .train-link { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
 .train-link .ok { color: var(--good); display: grid; }
+/* rezervna kopija */
+.ok-line { color: var(--good); margin-top: 2px; overflow-wrap: anywhere; }
+.err-line { color: var(--bad); margin-top: 2px; overflow-wrap: anywhere; }

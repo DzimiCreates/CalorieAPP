@@ -8,7 +8,8 @@ import { isNative, requestPermission, permissionState, scheduleReminders, onRemi
 import { entryDayKey } from './dates.js';
 import { isNum } from './format.js';
 import { signal, useSignal } from './signal.js';
-import { Icon, toastSignal } from './ui.js';
+import { Icon, toastSignal, toast } from './ui.js';
+import { maybeAutoBackup } from './backup.js';
 import { EntryView } from './views/entry.js';
 import { BulkView } from './views/bulk.js';
 import { OverviewView } from './views/overview.js';
@@ -122,12 +123,29 @@ async function boot() {
   };
   setInterval(rollover, 30000);
 
+  // Automatska rezervna kopija (kad prođe zadati broj dana od poslednje)
+  let backupRunning = false;
+  const autoBackup = async () => {
+    if (backupRunning) return;
+    backupRunning = true;
+    try {
+      const r = await maybeAutoBackup();
+      if (r?.results) toast(r.allOk ? 'Automatska rezervna kopija napravljena ✓' : 'Automatska rezervna kopija nije uspela — vidi Podešavanja', 3500);
+    } catch (e) {
+      console.warn('auto backup', e);
+    } finally {
+      backupRunning = false;
+    }
+  };
+  setTimeout(autoBackup, 2500);
+
   if (isNative()) {
     onReminderTap((date) => go({ tab: 'entry', date, sub: null }));
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         rollover();
         resched();
+        autoBackup();
       }
     });
     CapApp.addListener('backButton', () => {
