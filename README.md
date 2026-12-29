@@ -121,8 +121,21 @@ datum;kalorije;proteini;bicikl;tezina;vreme
 
 ## Rezervna kopija
 
-Podešavanja → **Rezervna kopija (JSON)** — pošalji je sebi ili sačuvaj na Drive. Vraća se preko „Uvoz”
-(izaberi `.json`). **Pre deinstalacije aplikacije obavezno napravi kopiju** — deinstalacija briše podatke.
+Podešavanja → **Rezervna kopija**:
+- **Napravi kopiju sada** — ručno, jednim dodirom.
+- **Automatski** svakih 1 / 3 / 7 / 14 dana (podrazumevano 7): kopija se pravi pri otvaranju aplikacije kad
+  prođe zadati broj dana od poslednje.
+- **Na telefonu**: fajl `Documents/CalorieAPP/calorieapp-backup-DATUM.json`; ostaje i ako se aplikacija
+  obriše, čuva se poslednjih 12 kopija.
+- **GitHub** (opciono): samo **privatni** repozitorijum (javni se odbija). Napravi privatni repozitorijum
+  (npr. `CalorieAPP-backup`) i fine-grained token (Repository access: samo taj repozitorijum; Permissions →
+  Contents: Read and write), pa ih unesi u aplikaciji. Svaka kopija je novi commit fajlova
+  `backup/calorieapp.json` i `backup/calorieapp.csv`, pa git istorija čuva sve ranije verzije.
+  „Vrati iz GitHub-a” vraća poslednju kopiju (npr. posle reinstalacije). Token ostaje samo na telefonu.
+- „Pošalji kopiju (JSON)” / „Tabela (CSV)” otvaraju deljenje (Drive, mejl…). Kopija iz fajla se vraća preko
+  „Uvoz” (izaberi .json fajl).
+
+**Pre deinstalacije aplikacije obavezno napravi kopiju** — deinstalacija briše podatke iz aplikacije.
 
 ## Nova verzija aplikacije
 
