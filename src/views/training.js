@@ -7,7 +7,7 @@ import { Icon, Switch, toast } from '../ui.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
   goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
-  PRESETS, workoutKcal, kcalRange, DEFAULT_BW,
+  PRESETS, workoutKcal, kcalRange, DEFAULT_BW, effortCheck,
 } from '../training.js';
 
 const str = (v) => (isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
@@ -106,6 +106,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
           ${sets.length > 1 && html`<button class="iconbtn" aria-label="Ukloni poslednju seriju" onClick=${() => change((q) => q.sets.pop())}>−</button>`}
         </div>
       </div>
+      ${(() => { const c = effortCheck({ ...e, x }, t, kind); return c && html`<div class=${'tiny effort ' + c.level}>${c.level === 'good' ? '✓ ' : c.level === 'flat' ? '⚠️ ' : 'ℹ️ '}${c.text}</div>`; })()}
       <div class="seg" role="group" aria-label="Kako je bilo?">
         ${[['l', 'Lako'], ['o', 'Taman'], ['t', 'Teško']].map(([v, n]) => html`<button class=${(e.feel || 'o') === v ? 'active' : ''} aria-pressed=${(e.feel || 'o') === v ? 'true' : 'false'}
           onClick=${() => change((q) => { if (v === 'o') delete q.feel; else q.feel = v; })}>${n}</button>`)}
@@ -317,7 +318,7 @@ function PlanTab({ tr }) {
   return html`
     <div class="card">
       <h2>Gotovi planovi</h2>
-      <p class="small muted" style="margin-top:0">Full body: svaki mišić 3–4 puta nedeljno, oko sat vremena po treningu, 1–2 ponavljanja u rezervi. Po tabeli: 8–15 serija po mišiću nedeljno za dobar odnos rezultata i vremena, 15+ za maksimalan rast.</p>
+      <p class="small muted" style="margin-top:0">Po videu (eksperiment na 200 ljudi): 3 treninga nedeljno dala su skoro isti rast kao 6, a najbolje je prošao full body 3× sa supersetovima. Važnije od broja serija je da je svaka teška: poslednja ponavljanja znatno sporija, a broj ponavljanja pada iz serije u seriju. Tabela: 8–15 serija po mišiću nedeljno za dobar odnos rezultata i vremena, 15–30 za maksimalan rast.</p>
       ${Object.entries(PRESETS).map(([id, pr]) => html`<div class=${'preset' + (plan.preset === id ? ' on' : '')}>
         <div class="spacer"><strong>${pr.name}</strong> <span class="tiny muted">${pr.short}</span><div class="tiny muted">${pr.desc}</div></div>
         ${plan.preset === id ? html`<span class="tiny ok-line">✓ trenutni</span>` : html`<button class="btn small secondary" onClick=${() => takePreset(id)}>Izaberi</button>`}

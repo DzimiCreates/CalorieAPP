@@ -411,3 +411,7 @@ body.kb .composer { bottom: 0; }
 .kcal-how p { margin: 6px 0 0; }
 .preset { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
 .preset.on strong { color: var(--accent); }
+
+.effort { margin: -2px 0 8px; }
+.effort.good { color: var(--good); }
+.effort.flat { color: var(--warn); }

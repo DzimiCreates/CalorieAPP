@@ -59,9 +59,14 @@ Potrebno: Android 7.0 ili noviji.
 - *Plan*: izmena vežbi, serija, raspona ponavljanja, koraka kilaže i dana; dodavanje vežbi kojih nema na spisku.
 - *Gotovi planovi* (Plan → Gotovi planovi): **Full body 3×** (pon/sre/pet, oko 9–12 radnih serija po mišiću
   nedeljno; četvrti trening D bez dana, za nedelje kad stigneš 4×), **Full body 4×** (pon/uto/čet/sub, oko 12–16
-  serija) i dosadašnji plan po danima. Po tabeli „Goal / Volume / Best workout splits”: 8–15 serija po mišiću
-  nedeljno za dobar odnos rezultata i vremena, 15–30 za maksimalan rast. Treninzi A–D traju oko 47–55 minuta;
-  teška višezglobna vežba je prva, pomoćne su u paru, 1–2 ponavljanja u rezervi.
+  serija), **Full body 3× kratko** (iste vežbe, 2 teške serije po vežbi, ~35–40 min) i dosadašnji plan po danima.
+  Zasnovano na videu „Why Almost Everyone Is Wasting Their Time In The Gym” (Built With Science): u eksperimentu na
+  200 ljudi 3 treninga nedeljno sa ~10 serija po mišiću dala su skoro isti rast kao 6 treninga sa ~20, a najbolje je
+  prošao full body 3× sa supersetovima. Važnije od broja serija je da je svaka teška. Treninzi A–D traju ~42–50 min;
+  teška vežba je prva, potisak i povlačenje su u supersetu, pomoćne vežbe su u paru.
+- *Provera napora* (test iz videa): uz svaku urađenu vežbu aplikacija proverava da li ponavljanja padaju iz serije u
+  seriju (npr. 12 → 11 → 9 = dobar napor). Ako su ista ili rastu, a iznad cilja su, sledeći put ide veća kilaža.
+  U Zaključcima se vidi koliko često su serije bile premalo teške i da li za 12 nedelja rastu glavne vežbe.
 - Današnji trening se vidi i na ekranu Unos.
 
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude

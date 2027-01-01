@@ -88,26 +88,28 @@ export const DEFAULT_PLAN = {
 };
 
 // ---------- full body planovi (3–4 treninga nedeljno) ----------
-// Po preporukama iz tabele „Goal / Volume / Best workout splits”: za dobar odnos rezultata i vremena
-// 8–15 radnih serija po mišiću nedeljno i full body 3×; sa 4. treningom nedeljni volumen raste na ~12–16,
-// bliže maksimalnom rastu. Svaki mišić radi 3–4 puta nedeljno, teške višezglobne vežbe su prve,
-// pomoćne su u paru da trening ostane oko sat vremena. Poslednja serija: 1–2 ponavljanja u rezervi.
-const RIR = 'Teška vežba prva. Ostavi 1–2 ponavljanja u rezervi; do otkaza samo poslednja serija pomoćnih vežbi.';
+// Po videu „Why Almost Everyone Is Wasting Their Time In The Gym” (Built With Science, eksperiment na 200 ljudi,
+// 10 nedelja): 3 treninga nedeljno sa ~10 serija po mišiću dala su praktično isti rast kao 6 treninga sa ~20;
+// najbolje je prošao full body 3× sa supersetovima. Važnije od broja serija je koliko je svaka teška.
+// Tabela iz videa: 8–15 serija po mišiću nedeljno za dobar odnos rezultata i vremena, 15–30 za maksimalan rast.
+// Zato: svaki mišić 3–4 puta nedeljno, teške višezglobne vežbe prve, suprotni pokreti u supersetu
+// (potisak + povlačenje) da trening bude kraći, a svaka serija blizu otkaza.
+const RIR = 'Svaka radna serija teška: poslednja 1–2 ponavljanja moraju biti znatno sporija. Kod čučnja i mrtvog dizanja ostavi 1–2 u rezervi zbog tehnike, a na mašinama i pomoćnim vežbama idi do 0–1. U paru: serija prve, serija druge, pa pauza.';
 const FB = {
   A: { id: 'FA', name: 'Full body A: čučanj i bench', note: RIR, s: [
-    S('fa1', 'back_squat', 3, 6, 8, '2–3 min'), S('fa2', 'bench', 3, 6, 8, '2 min'), S('fa3', 'lat', 3, 8, 12, '90 s'),
+    S('fa1', 'back_squat', 3, 6, 8, '2–3 min'), S('fa2', 'bench', 3, 6, 8, '2 min', PAIR), S('fa3', 'lat', 3, 8, 12, '2 min'),
     S('fa4', 'rdl', 3, 8, 10, '2 min'), S('fa5', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('fa6', 'curl', 2, 8, 12, '60 s'),
     S('fa7', 'calf', 3, 10, 15, '60 s')] },
   B: { id: 'FB', name: 'Full body B: presa i ramena', note: RIR, s: [
-    S('fb1', 'leg_press', 3, 8, 12, '2 min', { step: 10 }), S('fb2', 'ohp', 3, 6, 8, '2 min'), S('fb3', 'pullup', 3, 5, 10, '2 min'),
+    S('fb1', 'leg_press', 3, 8, 12, '2 min', { step: 10 }), S('fb2', 'ohp', 3, 6, 8, '2 min', PAIR), S('fb3', 'pullup', 3, 5, 10, '2 min'),
     S('fb4', 'incline', 3, 8, 12, '90 s'), S('fb5', 'leg_curl', 3, 10, 12, '60 s', PAIR), S('fb8', 'calf', 3, 10, 15, '60 s'),
     S('fb6', 'face_pull', 2, 12, 15, '60 s', { step: 2.5, ...PAIR }), S('fb7', 'pushdown', 2, 10, 15, '60 s', { step: 2.5 })] },
   C: { id: 'FC', name: 'Full body C: mrtvo dizanje', note: RIR, s: [
-    S('fc1', 'deadlift', 3, 4, 6, '2–3 min', { step: 5 }), S('fc2', 'db_bench', 3, 8, 10, '2 min'), S('fc3', 'bb_row', 3, 6, 10, '90 s'),
+    S('fc1', 'deadlift', 3, 4, 6, '2–3 min', { step: 5 }), S('fc2', 'db_bench', 3, 8, 10, '2 min', PAIR), S('fc3', 'bb_row', 3, 6, 10, '2 min'),
     S('fc4', 'bulgarian', 2, 8, 10, '90 s'), S('fc5', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('fc6', 'hammer', 2, 10, 12, '60 s'),
     S('fc7', 'cable_crunch', 2, 12, 15, '60 s')] },
   D: { id: 'FD', name: 'Full body D: četvrti trening', note: 'Lakši, pretežno mašine. ' + RIR, s: [
-    S('fd1', 'front_squat', 3, 6, 8, '2 min'), S('fd2', 'chest_press', 3, 8, 12, '90 s'), S('fd3', 'lat_plate', 3, 8, 12, '90 s'),
+    S('fd1', 'front_squat', 3, 6, 8, '2 min'), S('fd2', 'chest_press', 3, 8, 12, '90 s', PAIR), S('fd3', 'lat_plate', 3, 8, 12, '90 s'),
     S('fd4', 'hip_thrust', 3, 8, 12, '90 s'), S('fd5', 'db_ohp', 2, 8, 12, '90 s'), S('fd6', 'rev_fly', 2, 12, 15, '45 s', PAIR),
     S('fd7', 'oh_tri', 2, 10, 15, '60 s', { step: 2.5 })] },
 };
@@ -122,6 +124,11 @@ export const PRESETS = {
     name: 'Full body 4× nedeljno', short: 'pon · uto · čet · sub',
     desc: 'Oko 12–16 radnih serija po mišiću nedeljno, bliže maksimalnom rastu. Između treninga za iste mišiće uvek bar jedan dan pauze ili lakši trening.',
     w: () => [withDay(FB.A, 1), withDay(FB.B, 2), withDay(FB.C, 4), withDay(FB.D, 6)],
+  },
+  fb3s: {
+    name: 'Full body 3× kratko (2 serije)', short: 'pon · sre · pet',
+    desc: 'Iste vežbe, ali 2 teške serije po vežbi umesto 3 (savet iz videa za gušće nedelje ili kad napredak stane), oko 35–40 min. Probaj blok od 4–6 nedelja i prati da li kilaže rastu.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0)].map((w) => ({ ...w, name: w.name.replace('Full body', 'Kratki'), s: w.s.map((q) => ({ ...q, n: 2 })) })),
   },
   split: {
     name: 'Plan po danima (7 treninga)', short: 'svaki dan druga grupa',
@@ -200,6 +207,21 @@ export function exInfo(tr, id) {
 }
 
 export const stepOf = (sl, kind) => pos(sl.step) || STEP[kind];
+
+// Test 2 iz videa: kad je serija zaista teška, ponavljanja sa istom kilažom padaju iz serije u seriju
+// (npr. 12 → 11 → 9). Ista ili veća ponavljanja znače da prve serije nisu bile dovoljno blizu otkaza.
+// t = cilj; ako su sve serije tačno na cilju (verovatno nedirnut predlog), ne zaključuje se ništa.
+export function effortCheck(e, t, kind) {
+  const sets = (e.sets || []).filter((v) => isNum(v) && v > 0);
+  if (kind === 'sek' || e.x === 'sled' || sets.length < 2) return null;
+  const first = sets[0], last = sets[sets.length - 1];
+  const rising = sets.every((v, i) => i === 0 || v >= sets[i - 1]);
+  if (rising && sets.every((v) => v === t)) return null;
+  if (rising) return { level: 'flat', text: last > first ? 'Poslednja serija je imala više ponavljanja od prve, pa prve nisu bile dovoljno teške.' : 'Ista ponavljanja u svim serijama: verovatno si stao prerano. Kad je serija blizu otkaza, broj ponavljanja malo pada (npr. 12 → 11 → 9).' };
+  const drop = (first - last) / first;
+  if (drop > 0.4) return { level: 'steep', text: 'Ponavljanja su mnogo pala. Možda je prva serija bila do potpunog otkaza ili je pauza bila kratka.' };
+  return { level: 'good', text: 'Dobar napor: ponavljanja padaju iz serije u seriju.' };
+}
 const exOf = (tr, key) => Object.values(tr.days[key]?.ex || {});
 export const doneOf = (tr, key) => exOf(tr, key).filter((e) => e.done === true);
 export const hit = (e) => (e.sets || []).length > 0 && e.sets.every((v) => v >= (e.t || 0));
@@ -250,6 +272,8 @@ export function suggest(tr, e, sl) {
   if (min >= t) {
     if (e.feel === 't') return { t, kg, why: 'Cilj je ispunjen, ali je bilo teško. Još jednom isto, pa napred.' };
     if (e.feel === 'l' && kg && min < sl.hi) return { t: Math.max(t, min), kg: kg + st, why: 'Bilo je lako, pa odmah ide veća kilaža.' };
+    // ponavljanja nisu padala, a sve serije su bar 2 iznad cilja: kilaža je preniska
+    if (kg && min >= t + 2 && min < sl.hi && effortCheck(e, t, kind)?.level === 'flat') return { t: Math.max(t, min), kg: kg + st, why: 'Ponavljanja nisu padala i bila su iznad cilja, pa ide veća kilaža.' };
     const n = Math.max(t, min) + (e.feel === 'l' ? 2 : 1) * (secs ? 5 : 1);
     if (n > sl.hi && kg) return { t: sl.lo, kg: kg + st, why: `Vrh raspona je dostignut (${sl.hi}). Veća kilaža, a ponavljanja kreću od ${sl.lo}.` };
     return { t: n, kg, why: e.feel === 'l' ? 'Bilo je lako, pa cilj raste brže.' : secs ? 'Cilj je ispunjen. Dodaj 5 sekundi.' : 'Cilj je ispunjen. Dodaj po jedno ponavljanje.' };
@@ -416,6 +440,22 @@ export function insightTraining(model) {
     }
     table = { head: ['Vežba', 'Kilaža', 'Snaga'], rows: ch.slice(0, 12).map((c) => [c.name, c.from === c.to ? n2(c.to) : `${n2(c.from)} → ${n2(c.to)}`, { v: `${fmtNum(c.pct * 100, 0, { sign: true })}%`, cls: c.pct > 0.01 ? 'down-good' : c.pct < -0.01 ? 'up-bad' : 'dim' }]) };
   } else lines.push('Promena snage se računa kada neku vežbu sa kilažom uradiš bar 3 puta u razmaku od dve nedelje.');
+  // testovi iz videa: pad ponavljanja (napor) i napredak glavnih vežbi za 8–12 nedelja
+  const recent = []; for (let i = 0; i < 28; i++) recent.push(...doneOf(tr, addDays(t, -i)));
+  const checks = recent.map((e) => effortCheck(e, e.t || 0, exInfo(tr, e.x).kind)).filter(Boolean);
+  if (checks.length >= 6) {
+    const flat = checks.filter((c) => c.level === 'flat').length / checks.length;
+    if (flat >= 0.4) { lines.push(`U ${Math.round(flat * 100)}% vežbi ponavljanja nisu padala iz serije u seriju: serije verovatno nisu dovoljno teške. Poslednja 1–2 ponavljanja treba da budu znatno sporija.`); if (level === 'info') level = 'warn'; }
+    else lines.push(`Napor je dobar: u ${Math.round((1 - flat) * 100)}% vežbi ponavljanja padaju iz serije u seriju.`);
+  }
+  const MAIN = ['back_squat', 'front_squat', 'leg_press', 'deadlift', 'hex_dl', 'rdl', 'bench', 'db_bench', 'incline', 'chest_press', 'ohp', 'db_ohp', 'push_press', 'bb_row', 'cable_row', 'mach_row', 'lat', 'lat_plate', 'pullup', 'hip_thrust', 'thruster', 'hang_clean', 'power_clean'];
+  const main = strengthChanges(tr, 84).filter((c) => MAIN.includes(c.x));
+  if (main.length >= 2) {
+    const upM = main.filter((c) => c.pct > 0.02).length;
+    const perWeek = trainingStats(tr, addDays(t, -27), t).sessions / 4;
+    if (upM / main.length >= 0.5) lines.push(`Test napretka: u poslednjih 12 nedelja raste ${upM} od ${main.length} glavnih vežbi. Program radi svoj posao.`);
+    else lines.push(`Test napretka: u poslednjih 12 nedelja raste samo ${upM} od ${main.length} glavnih vežbi.${perWeek >= 4.5 ? ' Uz 5+ treninga nedeljno, probaj blok sa manje treninga i serija (npr. Full body 3× kratko) i jačim naporom po seriji.' : ' Proveri napor (poslednja ponavljanja sporija, ponavljanja padaju iz serije u seriju), san i proteine.'}`);
+  }
   return { id: 'training', title, level, lines, table, note: table ? 'Snaga = procena maksimuma za jedno ponavljanje iz najbolje serije, pa se računaju i kilaža i ponavljanja.' : null };
 }
 
