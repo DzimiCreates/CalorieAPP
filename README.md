@@ -50,8 +50,18 @@ Potrebno: Android 7.0 ili noviji.
   vidi u procenjenoj potrošnji.
 - Vežbe u paru rade se naizmenično (serija prve, serija druge, pa pauza). Uz svaki trening piše procena trajanja;
   početni plan je 30–45 minuta tegova.
+- *Potrošnja*: uz svaki trening piše koliko je kalorija potrošeno (🔥 ≈ X kcal), a uz svaku urađenu vežbu njen deo.
+  Računa se iz kilaže, ponavljanja i serija (put tereta i deo telesne težine kod čučnja, zgibova, mrtvog…, uz
+  efikasnost mišića ~15%), vremena serija i pauza i +10% za potrošnju posle treninga, za tvoju težinu sa ekrana
+  Unos. To je aktivna potrošnja iznad mirovanja, gruba procena (±30%). Kao i kardio, ne oduzima se od unosa.
+  Pre treninga piše procena za ceo trening; nedeljni i mesečni zbir je na kartici *Napredak*.
 - *Napredak*: kilaža ili ponavljanja kroz poslednje treninge za svaku vežbu i sledeći cilj.
 - *Plan*: izmena vežbi, serija, raspona ponavljanja, koraka kilaže i dana; dodavanje vežbi kojih nema na spisku.
+- *Gotovi planovi* (Plan → Gotovi planovi): **Full body 3×** (pon/sre/pet, oko 9–12 radnih serija po mišiću
+  nedeljno; četvrti trening D bez dana, za nedelje kad stigneš 4×), **Full body 4×** (pon/uto/čet/sub, oko 12–16
+  serija) i dosadašnji plan po danima. Po tabeli „Goal / Volume / Best workout splits”: 8–15 serija po mišiću
+  nedeljno za dobar odnos rezultata i vremena, 15–30 za maksimalan rast. Treninzi A–D traju oko 47–55 minuta;
+  teška višezglobna vežba je prva, pomoćne su u paru, 1–2 ponavljanja u rezervi.
 - Današnji trening se vidi i na ekranu Unos.
 
 **Claude** — razgovor za unos obroka: napiši šta si jeo i koliko (ili pošalji sliku tanjira), Claude

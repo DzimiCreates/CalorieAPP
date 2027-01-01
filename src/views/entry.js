@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { setDay, removeMeal, getState } from '../store.js';
 import { addDays, todayKey, entryDayKey, fmtLong, relativeLabel, nowTime, fmtShort, WEEKDAYS_SHORT, weekday, DAY_START_HOUR } from '../dates.js';
 import { isNum, parseNum, fmtKcal, fmtKg, fmtKg2, fmtNum } from '../format.js';
-import { netOf, trendAt } from '../analysis.js';
+import { netOf, trendAt, weightRef } from '../analysis.js';
 import { Icon, toast, weightDeltaClass } from '../ui.js';
 import { TrainingSummaryCard } from './training.js';
 
@@ -256,7 +256,7 @@ export function EntryView({ state, model, maint, date, setDate, openBulk, openCh
             <${DaySummary} entry=${entry} maint=${maint} prevW=${prevW} tr=${tr} goalUp=${goalUp} />
           </div>`
         : doneBits.length > 0 && html`<p class="small muted center done-line">✓ ${doneBits.join(' · ')}</p>`}
-      <${TrainingSummaryCard} tr=${state.training} date=${date} open=${openTraining} />
+      <${TrainingSummaryCard} tr=${state.training} date=${date} open=${openTraining} bw=${model.empty ? null : weightRef(model, date)} />
       <div class="center"><button class="linkbtn" onClick=${() => setEditAll(true)}>Izmeni unos ili raniji dani</button></div>
     `;
   }

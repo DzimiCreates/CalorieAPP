@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { App as CapApp } from '@capacitor/app';
 import { load, subscribe, getState, flushTraining } from './store.js';
-import { buildModel, currentMaintenance, periodStats } from './analysis.js';
+import { buildModel, currentMaintenance, periodStats, weightRef } from './analysis.js';
 import { isNative, requestPermission, permissionState, scheduleReminders, onReminderTap } from './reminders.js';
 import { entryDayKey } from './dates.js';
 import { isNum } from './format.js';
@@ -51,7 +51,7 @@ function App() {
   let body;
   if (tab === 'entry' && sub === 'bulk') body = html`<${BulkView} state=${state} close=${() => go({ sub: null })} />`;
   else if (tab === 'entry') body = html`<${EntryView} state=${state} model=${model} maint=${maintNow} date=${n.date} setDate=${(d) => go({ date: d })} openBulk=${() => { go({ sub: 'bulk' }); window.scrollTo(0, 0); }} openChat=${() => { go({ tab: 'chat' }); }} openTraining=${() => { go({ tab: 'training', trainDate: entryDayKey() }); window.scrollTo(0, 0); }} />`;
-  else if (tab === 'training') body = html`<${TrainingView} tr=${state.training} date=${n.trainDate} setDate=${(d) => go({ trainDate: d })} today=${entryDayKey()} />`;
+  else if (tab === 'training') body = html`<${TrainingView} tr=${state.training} date=${n.trainDate} setDate=${(d) => go({ trainDate: d })} today=${entryDayKey()} bwOf=${(k) => (model.empty ? null : weightRef(model, k))} />`;
   else if (tab === 'chat') body = html`<${ChatView} state=${state} date=${n.date} setDate=${(d) => go({ date: d })} maint=${maintNow} />`;
   else if (tab === 'overview') body = html`<${OverviewView} state=${state} model=${model} maintNow=${maintNow} openDay=${(d) => { go({ tab: 'entry', date: d, sub: null }); window.scrollTo(0, 0); }} />`;
   else if (tab === 'insights') body = html`<${InsightsView} model=${model} training=${state.training} />`;

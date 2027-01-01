@@ -87,6 +87,49 @@ export const DEFAULT_PLAN = {
   custom: {},
 };
 
+// ---------- full body planovi (3–4 treninga nedeljno) ----------
+// Po preporukama iz tabele „Goal / Volume / Best workout splits”: za dobar odnos rezultata i vremena
+// 8–15 radnih serija po mišiću nedeljno i full body 3×; sa 4. treningom nedeljni volumen raste na ~12–16,
+// bliže maksimalnom rastu. Svaki mišić radi 3–4 puta nedeljno, teške višezglobne vežbe su prve,
+// pomoćne su u paru da trening ostane oko sat vremena. Poslednja serija: 1–2 ponavljanja u rezervi.
+const RIR = 'Teška vežba prva. Ostavi 1–2 ponavljanja u rezervi; do otkaza samo poslednja serija pomoćnih vežbi.';
+const FB = {
+  A: { id: 'FA', name: 'Full body A: čučanj i bench', note: RIR, s: [
+    S('fa1', 'back_squat', 3, 6, 8, '2–3 min'), S('fa2', 'bench', 3, 6, 8, '2 min'), S('fa3', 'lat', 3, 8, 12, '90 s'),
+    S('fa4', 'rdl', 3, 8, 10, '2 min'), S('fa5', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('fa6', 'curl', 2, 8, 12, '60 s'),
+    S('fa7', 'calf', 3, 10, 15, '60 s')] },
+  B: { id: 'FB', name: 'Full body B: presa i ramena', note: RIR, s: [
+    S('fb1', 'leg_press', 3, 8, 12, '2 min', { step: 10 }), S('fb2', 'ohp', 3, 6, 8, '2 min'), S('fb3', 'pullup', 3, 5, 10, '2 min'),
+    S('fb4', 'incline', 3, 8, 12, '90 s'), S('fb5', 'leg_curl', 3, 10, 12, '60 s', PAIR), S('fb8', 'calf', 3, 10, 15, '60 s'),
+    S('fb6', 'face_pull', 2, 12, 15, '60 s', { step: 2.5, ...PAIR }), S('fb7', 'pushdown', 2, 10, 15, '60 s', { step: 2.5 })] },
+  C: { id: 'FC', name: 'Full body C: mrtvo dizanje', note: RIR, s: [
+    S('fc1', 'deadlift', 3, 4, 6, '2–3 min', { step: 5 }), S('fc2', 'db_bench', 3, 8, 10, '2 min'), S('fc3', 'bb_row', 3, 6, 10, '90 s'),
+    S('fc4', 'bulgarian', 2, 8, 10, '90 s'), S('fc5', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('fc6', 'hammer', 2, 10, 12, '60 s'),
+    S('fc7', 'cable_crunch', 2, 12, 15, '60 s')] },
+  D: { id: 'FD', name: 'Full body D: četvrti trening', note: 'Lakši, pretežno mašine. ' + RIR, s: [
+    S('fd1', 'front_squat', 3, 6, 8, '2 min'), S('fd2', 'chest_press', 3, 8, 12, '90 s'), S('fd3', 'lat_plate', 3, 8, 12, '90 s'),
+    S('fd4', 'hip_thrust', 3, 8, 12, '90 s'), S('fd5', 'db_ohp', 2, 8, 12, '90 s'), S('fd6', 'rev_fly', 2, 12, 15, '45 s', PAIR),
+    S('fd7', 'oh_tri', 2, 10, 15, '60 s', { step: 2.5 })] },
+};
+const withDay = (w, day) => ({ ...structuredClone(w), day });
+export const PRESETS = {
+  fb3: {
+    name: 'Full body 3× nedeljno', short: 'pon · sre · pet',
+    desc: 'Oko 9–12 radnih serija po mišiću nedeljno (najbolji odnos rezultata i vremena). Četvrti trening (D) nema dan: izaberi ga u „Trening za ovaj dan” kad stigneš i 4. put.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0)],
+  },
+  fb4: {
+    name: 'Full body 4× nedeljno', short: 'pon · uto · čet · sub',
+    desc: 'Oko 12–16 radnih serija po mišiću nedeljno, bliže maksimalnom rastu. Između treninga za iste mišiće uvek bar jedan dan pauze ili lakši trening.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 2), withDay(FB.C, 4), withDay(FB.D, 6)],
+  },
+  split: {
+    name: 'Plan po danima (7 treninga)', short: 'svaki dan druga grupa',
+    desc: 'Dosadašnji plan: teška vežba prva, 30–45 min dnevno.',
+    w: () => structuredClone(DEFAULT_PLAN.w),
+  },
+};
+
 // ---------- čišćenje podataka (učitavanje, rezervna kopija) ----------
 
 const pos = (v) => (isNum(v) && v >= 0 ? v : null);
@@ -129,7 +172,7 @@ function cleanPlan(p) {
   if (!w.length) return null;
   const custom = {};
   if (isObj(p.custom)) for (const [id, c] of Object.entries(p.custom)) if (isObj(c) && c.n) custom[id] = { n: String(c.n).slice(0, 60), k: STEP[c.k] ? c.k : 'mas' };
-  return { v: whole(p.v, 1), w, custom };
+  return { v: whole(p.v, 1), w, custom, ...(typeof p.preset === 'string' && PRESETS[p.preset] ? { preset: p.preset } : {}) };
 }
 
 export function cleanTraining(t) {
@@ -421,4 +464,102 @@ export function insightFactors(model, weeklyRows) {
     table: { head: ['Navika', 'Kad da', 'Kad ne', 'Razlika'], rows: found.map((q) => [q.name, `${kg(q.ra)} kg`, `${kg(q.rb)} kg`, { v: kg(q.ra - q.rb), cls: q.ra - q.rb < -0.05 ? 'down-good' : q.ra - q.rb > 0.05 ? 'up-bad' : 'dim' }]) },
     note: `Na osnovu ${rows.length} nedelja; kg nedeljno po trendu. To je veza, ne dokaz: kad se menja više stvari odjednom, ne vidi se koja je presudila.`,
   };
+}
+
+// ---------- procena potrošnje kalorija na treningu ----------
+// Aktivna potrošnja (iznad mirovanja), gruba procena (±30%), za svaku urađenu vežbu:
+//  1) rad: svako ponavljanje pomera spoljnu kilažu i deo tela za određeni put; mišići pretvaraju oko 15%
+//     energije u rad, a spuštanje tereta dodaje još ~40%  →  ≈ 0,022 kcal po kilogram-metru;
+//  2) vreme: serije, pauze i prelasci uz povišen metabolizam (≈2 MET iznad mirovanja × telesna težina);
+//  3) +10% za povišenu potrošnju posle treninga (EPOC).
+// re = put spoljne kilaže po ponavljanju (m); fb = telesna masa × put (deo težine tela koji se pomera);
+// n = broj bučica/tegova koji se broje (kilaža je po bučici); sides = vežba se radi za svaku stranu posebno.
+const EXP = {
+  hang_clean: { re: 0.9, fb: 0.27 }, power_clean: { re: 1.1, fb: 0.35 }, hang_snatch: { re: 1.2, fb: 0.3 }, high_pull: { re: 0.8, fb: 0.2 },
+  db_clean: { re: 0.9, fb: 0.27, n: 2 }, thruster: { re: 1.3, fb: 0.38 }, db_thruster: { re: 1.3, fb: 0.38, n: 2 },
+  push_press: { re: 0.6, fb: 0.1 }, ohp: { re: 0.55 }, db_ohp: { re: 0.5, n: 2 }, sh_machine: { re: 0.4 },
+  front_squat: { re: 0.55, fb: 0.42 }, back_squat: { re: 0.55, fb: 0.42 }, goblet: { re: 0.55, fb: 0.42 }, leg_press: { re: 0.35, fb: 0.05 },
+  bulgarian: { re: 0.45, fb: 0.36, n: 2, sides: 2 }, lunge: { re: 0.45, fb: 0.36, n: 2, sides: 2 }, leg_ext: { re: 0.35, fb: 0.03 },
+  leg_curl: { re: 0.3, fb: 0.02 }, calf: { re: 0.08, fb: 0.05 },
+  deadlift: { re: 0.55, fb: 0.18 }, hex_dl: { re: 0.55, fb: 0.18 }, rdl: { re: 0.45, fb: 0.15 }, db_rdl: { re: 0.45, fb: 0.15, n: 2 },
+  hip_thrust: { re: 0.25, fb: 0.09 }, hip_machine: { re: 0.25, fb: 0.05 }, hyper: { re: 0.4, fb: 0.2 },
+  bench: { re: 0.4 }, db_bench: { re: 0.4, n: 2 }, incline: { re: 0.45, n: 2 }, chest_press: { re: 0.35 }, pec: { re: 0.3 },
+  dips: { re: 0.35, fb: 0.32 }, pullup: { re: 0.5, fb: 0.48 }, lat: { re: 0.5 }, lat_plate: { re: 0.45 }, pullover: { re: 0.35 },
+  bb_row: { re: 0.4, fb: 0.05 }, db_row: { re: 0.4, sides: 2 }, cable_row: { re: 0.45 }, mach_row: { re: 0.4 },
+  lateral: { re: 0.5, n: 2 }, face_pull: { re: 0.4 }, rev_fly: { re: 0.35 },
+  curl: { re: 0.45 }, db_curl: { re: 0.45, n: 2 }, hammer: { re: 0.45, n: 2 }, pushdown: { re: 0.35 }, oh_tri: { re: 0.4 },
+  plank: { met: 2.8 }, leg_raise: { re: 0.5, fb: 0.18 }, cable_crunch: { re: 0.3 }, farmer: { met: 5.5 },
+};
+const EXP_KIND = { sip: { re: 0.5, fb: 0.1 }, buc: { re: 0.45, n: 2 }, mas: { re: 0.4 }, tel: { re: 0.4, fb: 0.4 }, sek: { met: 3 } };
+const KCAL_PER_KGM = (9.81 * 1.4) / 0.15 / 4184;
+const TIME_MET = 2;
+const EPOC = 1.1;
+export const DEFAULT_BW = 80;
+
+// e: zapis vežbe za dan (x, kg, sets), slot: mesto u planu (pauza), paired: u paru i nije poslednja u paru
+export function exerciseKcal(tr, e, slot, bw, paired = false) {
+  const sets = (e.sets || []).filter((v) => isNum(v) && v > 0);
+  if (!sets.length) return { kcal: 0, sec: 0, noKg: false };
+  const kind = exInfo(tr, e.x).kind;
+  const p = EXP[e.x] || EXP_KIND[kind] || EXP_KIND.mas;
+  const total = sets.reduce((a, b) => a + b, 0);
+  const kg = isNum(e.kg) ? e.kg : 0;
+  let work, workSec;
+  if (kind === 'sek' || p.met) {
+    work = (p.met || 3) * bw * (total / 3600);
+    workSec = total;
+  } else if (e.x === 'sled') {
+    work = total * (0.09 * kg + 0.025 * bw);
+    workSec = total * 15;
+  } else {
+    const sides = p.sides || 1;
+    work = total * sides * (kg * (p.n || 1) * p.re + bw * (p.fb || 0)) * KCAL_PER_KGM;
+    workSec = total * sides * 4;
+  }
+  const restEach = paired ? 15 : restSec(slot?.rest || '90 s');
+  const sec = workSec + sets.length * restEach;
+  const time = TIME_MET * bw * (sec / 3600);
+  return { kcal: (work + time) * EPOC, sec, noKg: !isNum(e.kg) && ['sip', 'buc', 'mas'].includes(kind) && e.x !== 'goblet' ? true : false };
+}
+
+// Potrošnja za dan: urađene vežbe (done), i procena celog treninga po ciljevima (planned)
+export function workoutKcal(tr, key, bw) {
+  const slots = slotsOf(tr, key);
+  const ex = tr.days[key]?.ex || {};
+  let done = 0, planned = 0, sec = 0, noKg = 0, bars = false, groupsDone = 0;
+  const per = {};
+  for (const g of groupSlots(slots)) {
+    let any = false;
+    g.forEach((s, i) => {
+      const paired = g.length > 1 && i < g.length - 1;
+      const e = ex[s.id];
+      if (e?.done === true) {
+        const r = exerciseKcal(tr, e, s, bw, paired);
+        done += r.kcal; sec += r.sec; per[s.id] = r.kcal; any = true;
+        if (r.noKg) noKg++;
+        if (exInfo(tr, e.x).kind === 'sip') bars = true;
+        planned += r.kcal;
+      } else if (e?.done !== false) {
+        const t = targetOf(tr, s, e?.x || s.x, key);
+        planned += exerciseKcal(tr, { x: e?.x || s.x, kg: t.kg, sets: Array(s.n).fill(t.t) }, s, bw, paired).kcal;
+      }
+    });
+    if (any) groupsDone++;
+  }
+  // prelazak između vežbi i lakše serije pre teških vežbi sa šipkom
+  const extra = (groupsDone * 60 + (bars ? 180 : 0)) / 3600;
+  const extraKcal = TIME_MET * bw * extra * EPOC;
+  if (done > 0) { done += extraKcal; sec += extra * 3600; }
+  const cardio = tr.days[key]?.cardio ? CARDIO_KCAL : 0;
+  return { done: Math.round(done), planned: Math.round(planned + (slots.length ? TIME_MET * bw * ((groupSlots(slots).length * 60 + 180) / 3600) * EPOC : 0)), cardio, minutes: Math.round(sec / 60), noKg, per };
+}
+
+export function kcalRange(tr, start, end, bwOf) {
+  let weights = 0, cardio = 0;
+  for (let k = start; k <= end; k = addDays(k, 1)) {
+    if (!tr.days[k]) continue;
+    const r = workoutKcal(tr, k, bwOf(k));
+    weights += r.done; cardio += r.cardio;
+  }
+  return { weights, cardio, total: weights + cardio };
 }

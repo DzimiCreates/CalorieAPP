@@ -403,3 +403,11 @@ body.kb .composer { bottom: 0; }
 .pair .card { margin: 6px 0 0; }
 .pair .card + .card { margin-top: 8px; }
 .pair-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+
+/* trening: potrošnja i gotovi planovi */
+.kcal-line { margin-top: 4px; font-size: 15px; }
+.ex-kcal { color: var(--text-2); font-weight: 500; font-size: 0.9em; }
+.kcal-how { margin-top: 4px; }
+.kcal-how p { margin: 6px 0 0; }
+.preset { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.preset.on strong { color: var(--accent); }

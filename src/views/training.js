@@ -7,6 +7,7 @@ import { Icon, Switch, toast } from '../ui.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
   goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
+  PRESETS, workoutKcal, kcalRange, DEFAULT_BW,
 } from '../training.js';
 
 const str = (v) => (isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
@@ -36,7 +37,7 @@ function ExerciseOptions({ tr, only, current }) {
 
 // ---------- jedna vežba ----------
 
-function ExerciseCard({ tr, date, slot, future, paired }) {
+function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
   const [swap, setSwap] = useState(false);
   const e = tr.days[date]?.ex?.[slot.id] || {};
   const x = e.x || slot.x;
@@ -78,7 +79,7 @@ function ExerciseCard({ tr, date, slot, future, paired }) {
     <div class="ex-head">
       <div class="spacer">
         <h3>${info.name}</h3>
-        <div class="ex-goal num">${goalText(kind, done ? sets.length : slot.n, t, done ? null : target.kg)}</div>
+        <div class="ex-goal num">${goalText(kind, done ? sets.length : slot.n, t, done ? null : target.kg)}${done && kcal > 0 ? html` <span class="ex-kcal">· ≈ ${Math.round(kcal)} kcal</span>` : ''}</div>
         <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${(prev.e.sets || []).map(str).join(', ')}${prev.e.kg && !secs ? ` sa ${str(prev.e.kg)} kg` : ''}.` : 'Prvi put.'}${paired ? ' Bez pauze, odmah sledeća.' : slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
       </div>
       ${!future && html`<div class="yn" role="group" aria-label=${`Urađeno: ${info.name}`}>
@@ -133,7 +134,7 @@ function ExerciseCard({ tr, date, slot, future, paired }) {
 
 // ---------- trening za izabrani dan ----------
 
-function DayTab({ tr, date, setDate, today }) {
+function DayTab({ tr, date, setDate, today, bwOf }) {
   const monday = weekStart(date);
   const w = workoutOf(tr, date);
   const slots = slotsOf(tr, date);
@@ -143,6 +144,9 @@ function DayTab({ tr, date, setDate, today }) {
   const cardio = tr.days[date]?.cardio === true;
   const minutes = durationOf(tr, slots);
   const firstTime = slots.some((s) => !targetOf(tr, s, s.x, date).prev);
+  const bwKnown = bwOf(date);
+  const bw = bwKnown || DEFAULT_BW;
+  const kc = workoutKcal(tr, date, bw);
 
   return html`
     <div class="week">
@@ -163,6 +167,14 @@ function DayTab({ tr, date, setDate, today }) {
       <div class="small muted">${relativeLabel(date) ? `${relativeLabel(date)}, ` : ''}${fmtLong(date)}</div>
       <div class="w-title">${w ? w.name : 'Odmor od tegova'}</div>
       ${minutes > 0 && html`<div class="small muted num">oko ${minutes} min tegova</div>`}
+      ${(kc.done > 0 || kc.cardio > 0)
+        ? html`<div class="kcal-line num">🔥 ≈ <b>${kc.done + kc.cardio}</b> kcal potrošeno${kc.cardio && kc.done ? html` <span class="muted small">(tegovi ${kc.done} + kardio ${kc.cardio})</span>` : kc.cardio ? html` <span class="muted small">(kardio)</span>` : html` <span class="muted small">na tegovima</span>`}</div>
+          ${kc.planned > kc.done + 20 && p.done < p.total && html`<div class="tiny muted num">Ceo trening: ≈ ${kc.planned}${kc.cardio ? ` + ${kc.cardio}` : ''} kcal</div>`}`
+        : kc.planned > 0 && html`<div class="small muted num">🔥 Ceo trening: ≈ ${kc.planned} kcal${slots.length ? '' : ''}</div>`}
+      ${kc.noKg > 0 && html`<div class="tiny muted">Za ${kc.noKg === 1 ? 'jednu vežbu' : `${kc.noKg} vežbe`} bez upisane kilaže računati su samo vreme i telesna težina.</div>`}
+      ${(kc.done > 0 || kc.planned > 0) && html`<details class="kcal-how"><summary>Kako se računa?</summary>
+        <p class="tiny muted">Za svaku urađenu vežbu: kilaža × ponavljanja × serije × put tereta (plus deo tvoje težine kod čučnja, zgibova, mrtvog…), uz to da mišići oko 15% energije pretvaraju u rad; zatim vreme serija i pauza uz povišen metabolizam, i +10% za potrošnju posle treninga. Računato za ${bwKnown ? `tvoju težinu ${String(Math.round(bw * 10) / 10).replace('.', ',')} kg` : `${DEFAULT_BW} kg (upiši težinu na ekranu Unos)`}. To je aktivna potrošnja iznad mirovanja; procena može da odstupa ±30%.</p>
+      </details>`}
       ${slots.length > 0 && html`<div class="progress" role="img" aria-label=${`Urađeno ${p.done} od ${p.total} vežbi`}><span style=${`width:${(p.done / p.total) * 100}%`}></span></div>
         <div class="small muted num">${p.done === p.total ? 'Sve vežbe su urađene.' : `Urađeno ${p.done} od ${p.total} vežbi`}</div>`}
       ${w?.note && html`<p class="small" style="margin:8px 0 0">${w.note}</p>`}
@@ -179,7 +191,7 @@ function DayTab({ tr, date, setDate, today }) {
 
     ${tired && html`<div class="card warn"><strong>Umor se skuplja.</strong> <span class="small">U poslednjih 7 dana ${tired.bad} od ${tired.total} vežbi bilo je teško ili ispod cilja. Danas uradi seriju manje po vežbi ili izaberi odmor.</span></div>`}
     ${groupSlots(slots).map((g) => {
-      const cards = g.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} paired=${g.length > 1 && s !== g[g.length - 1]} />`);
+      const cards = g.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} paired=${g.length > 1 && s !== g[g.length - 1]} kcal=${kc.per[s.id]} />`);
       return g.length > 1 ? html`<div class="pair" key=${date + g[0].id + 'p'}><div class="pair-label">U paru: serija prve, serija druge, pa pauza</div>${cards}</div>` : cards;
     })}
     ${future && slots.length > 0 && html`<p class="note center">Unos se otvara kad dođe taj dan.</p>`}
@@ -189,12 +201,15 @@ function DayTab({ tr, date, setDate, today }) {
 
 // ---------- napredak ----------
 
-function ProgressTab({ tr, today }) {
+function ProgressTab({ tr, today, bwOf }) {
   const h = useMemo(() => history(tr), [tr]);
   const ids = Object.keys(h).sort((a, b) => (h[b].at(-1).key < h[a].at(-1).key ? -1 : 1));
   const week = trainingStats(tr, weekStart(today), today);
   const month = trainingStats(tr, addDays(today, -27), today);
   const cardio = cardioDays(tr, weekStart(today), today);
+  const bwf = (k) => bwOf(k) || DEFAULT_BW;
+  const kWeek = kcalRange(tr, weekStart(today), today, bwf);
+  const kMonth = kcalRange(tr, addDays(today, -27), today, bwf);
   if (!ids.length) {
     return html`<div class="empty"><div class="big">🏋️</div><p>Kad na kartici „Dan” označiš „Da” kod vežbe, ovde se vide kilaže, ponavljanja i cilj za sledeći put.</p></div>`;
   }
@@ -202,6 +217,7 @@ function ProgressTab({ tr, today }) {
     <div class="tiles">
       <div class="tile"><div class="lbl">Ove nedelje</div><div class="val num">${week.sessions}<small>treninga</small></div><div class="delta muted">vežbi: ${week.exercises}${cardio ? ` · kardio: ${cardio} × ${CARDIO_KCAL} kcal` : ''}</div></div>
       <div class="tile"><div class="lbl">Cilj ispunjen</div><div class="val num">${month.exercises ? Math.round((month.hits / month.exercises) * 100) : 0}<small>% vežbi</small></div><div class="delta muted">poslednjih 28 dana</div></div>
+      <div class="tile wide"><div class="lbl">Potrošeno na treninzima</div><div class="val num">≈ ${kWeek.total}<small>kcal ove nedelje</small></div><div class="delta muted num">poslednjih 28 dana ≈ ${kMonth.total} kcal${kMonth.cardio ? ` (od toga kardio ${kMonth.cardio})` : ''}</div></div>
     </div>
     ${ids.map((x) => {
       const info = exInfo(tr, x);
@@ -281,8 +297,14 @@ function PlanTab({ tr }) {
     });
   }
   function takeDefault() {
-    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = structuredClone(DEFAULT_PLAN.w); });
+    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = structuredClone(DEFAULT_PLAN.w); p.preset = 'split'; });
     toast('Plan je postavljen');
+  }
+  function takePreset(id) {
+    const pr = PRESETS[id];
+    if (tr.plan && !confirm(`Postaviti „${pr.name}”? Trenutni raspored treninga se zamenjuje; istorija, urađeni treninzi i tvoje dodate vežbe ostaju.`)) return;
+    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = pr.w(); p.preset = id; });
+    toast(`Postavljen: ${pr.name}`, 2500);
   }
   function addCustom() {
     const n = name.trim().slice(0, 60);
@@ -293,6 +315,14 @@ function PlanTab({ tr }) {
   }
 
   return html`
+    <div class="card">
+      <h2>Gotovi planovi</h2>
+      <p class="small muted" style="margin-top:0">Full body: svaki mišić 3–4 puta nedeljno, oko sat vremena po treningu, 1–2 ponavljanja u rezervi. Po tabeli: 8–15 serija po mišiću nedeljno za dobar odnos rezultata i vremena, 15+ za maksimalan rast.</p>
+      ${Object.entries(PRESETS).map(([id, pr]) => html`<div class=${'preset' + (plan.preset === id ? ' on' : '')}>
+        <div class="spacer"><strong>${pr.name}</strong> <span class="tiny muted">${pr.short}</span><div class="tiny muted">${pr.desc}</div></div>
+        ${plan.preset === id ? html`<span class="tiny ok-line">✓ trenutni</span>` : html`<button class="btn small secondary" onClick=${() => takePreset(id)}>Izaberi</button>`}
+      </div>`)}
+    </div>
     <p class="note">Ponavljanja rastu od donje do gornje granice. Kad sve serije stignu do gornje, kilaža raste za upisani korak, a ponavljanja se vraćaju na donju.</p>
     ${plan.v < DEFAULT_PLAN.v && html`<div class="card good">
       <h2>Novi plan je spreman</h2>
@@ -330,27 +360,29 @@ function PlanTab({ tr }) {
   `;
 }
 
-export function TrainingView({ tr, date, setDate, today }) {
+export function TrainingView({ tr, date, setDate, today, bwOf = () => null }) {
   const [tab, setTab] = useState('day');
   const tabs = [['day', 'Dan'], ['progress', 'Napredak'], ['plan', 'Plan']];
   return html`
     <div class="seg" style="margin-top:6px">
       ${tabs.map(([id, label]) => html`<button class=${tab === id ? 'active' : ''} onClick=${() => { setTab(id); window.scrollTo(0, 0); }}>${label}</button>`)}
     </div>
-    ${tab === 'day' ? html`<${DayTab} tr=${tr} date=${date} setDate=${setDate} today=${today} />`
-      : tab === 'progress' ? html`<${ProgressTab} tr=${tr} today=${today} />`
+    ${tab === 'day' ? html`<${DayTab} tr=${tr} date=${date} setDate=${setDate} today=${today} bwOf=${bwOf} />`
+      : tab === 'progress' ? html`<${ProgressTab} tr=${tr} today=${today} bwOf=${bwOf} />`
         : html`<${PlanTab} tr=${tr} />`}
   `;
 }
 
 // Kartica na početnom ekranu (Unos)
-export function TrainingSummaryCard({ tr, date, open }) {
+export function TrainingSummaryCard({ tr, date, open, bw }) {
   const w = workoutOf(tr, date);
   const p = dayProgress(tr, date);
   if (!p.total) return null;
+  const kc = workoutKcal(tr, date, bw || DEFAULT_BW);
+  const kcTxt = kc.done + kc.cardio > 0 ? ` · ≈ ${kc.done + kc.cardio} kcal` : '';
   return html`<button class="card train-link" onClick=${open}>
     ${Icon.dumbbell()}
-    <span class="spacer"><strong>${w ? w.name : 'Trening'}</strong><span class="small muted num">${p.done === p.total ? 'Sve vežbe su urađene' : p.marked ? `Urađeno ${p.done} od ${p.total} vežbi` : `Današnji trening, vežbi: ${p.total}`}</span></span>
+    <span class="spacer"><strong>${w ? w.name : 'Trening'}</strong><span class="small muted num">${p.done === p.total ? 'Sve vežbe su urađene' : p.marked ? `Urađeno ${p.done} od ${p.total} vežbi` : `Današnji trening, vežbi: ${p.total}`}${kcTxt}</span></span>
     ${p.done === p.total ? html`<span class="ok">${Icon.check()}</span>` : Icon.right()}
   </button>`;
 }
