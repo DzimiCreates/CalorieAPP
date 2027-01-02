@@ -2,7 +2,8 @@
 // Podaci: state.training = { days: { [datum]: { w, ex: { [mesto]: vežba } } }, plan: null | { w, custom } }
 //   cardio = true: urađeno zagrevanje, kardio od 100 kcal
 //   w  = id treninga za taj dan ('R' = odmor); bez w važi trening iz plana za taj dan u nedelji
-//   ex = { x: id vežbe, done: true|false, t: cilj, kg, sets: [ponavljanja], feel: 'l'|'o'|'t', next: { t, kg } }
+//   ex = { x: id vežbe, done: true|false, t: cilj, kg, sets: [ponavljanja], setKg?: [kilaža serije ili null = kao kg],
+//          feel: 'l'|'o'|'t', next: { t, kg } }
 import { addDays, diffDays, weekday, weekStart, todayKey } from './dates.js';
 import { isNum, fmtNum, plural } from './format.js';
 
@@ -150,6 +151,7 @@ function cleanEx(e) {
   if (pos(e.t)) out.t = e.t;
   if (pos(e.kg) !== null) out.kg = e.kg;
   if (Array.isArray(e.sets) && e.sets.length) out.sets = e.sets.slice(0, 20).map((v) => pos(v) ?? 0);
+  if (out.sets && Array.isArray(e.setKg) && e.setKg.some((v) => pos(v) !== null)) out.setKg = out.sets.map((_, i) => pos(e.setKg[i]));
   if (e.feel === 'l' || e.feel === 't') out.feel = e.feel;
   if (isObj(e.next) && pos(e.next.t)) out.next = { t: e.next.t, kg: pos(e.next.kg) };
   return out;
@@ -208,11 +210,29 @@ export function exInfo(tr, id) {
 
 export const stepOf = (sl, kind) => pos(sl.step) || STEP[kind];
 
+// Kilaža po seriji: setKg[i] kad je upisana, inače glavna kilaža vežbe (kg)
+export const setKgOf = (e, i) => (isNum(e.setKg?.[i]) ? e.setKg[i] : e.kg);
+export const variedKg = (e) => Array.isArray(e.setKg) && (e.sets || []).some((_, i) => isNum(e.setKg[i]) && e.setKg[i] !== e.kg);
+// Radne serije = serije sa glavnom kilažom; lakše (zagrevanje) ili drugačije serije ne ulaze u cilj, napredovanje i test napora
+export function workReps(e) {
+  const s = e.sets || [];
+  if (!variedKg(e)) return s;
+  const w = s.filter((_, i) => setKgOf(e, i) === e.kg);
+  return w.length ? w : s;
+}
+const n2s = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+export function setsText(e, kind) {
+  const s = e.sets || [];
+  if (kind === 'sek') return `${s.map(n2s).join(', ')} s`;
+  if (!variedKg(e)) return `${s.map(n2s).join(', ')}${e.kg ? ` sa ${n2s(e.kg)} kg` : ''}`;
+  return `${s.map((r, i) => `${n2s(r)}×${n2s(setKgOf(e, i) ?? 0)}`).join(', ')} kg`;
+}
+
 // Test 2 iz videa: kad je serija zaista teška, ponavljanja sa istom kilažom padaju iz serije u seriju
 // (npr. 12 → 11 → 9). Ista ili veća ponavljanja znače da prve serije nisu bile dovoljno blizu otkaza.
 // t = cilj; ako su sve serije tačno na cilju (verovatno nedirnut predlog), ne zaključuje se ništa.
 export function effortCheck(e, t, kind) {
-  const sets = (e.sets || []).filter((v) => isNum(v) && v > 0);
+  const sets = workReps(e).filter((v) => isNum(v) && v > 0);
   if (kind === 'sek' || e.x === 'sled' || sets.length < 2) return null;
   const first = sets[0], last = sets[sets.length - 1];
   const rising = sets.every((v, i) => i === 0 || v >= sets[i - 1]);
@@ -224,7 +244,7 @@ export function effortCheck(e, t, kind) {
 }
 const exOf = (tr, key) => Object.values(tr.days[key]?.ex || {});
 export const doneOf = (tr, key) => exOf(tr, key).filter((e) => e.done === true);
-export const hit = (e) => (e.sets || []).length > 0 && e.sets.every((v) => v >= (e.t || 0));
+export const hit = (e) => workReps(e).length > 0 && workReps(e).every((v) => v >= (e.t || 0));
 
 export function workoutOf(tr, key) {
   const w = tr.days[key]?.w;
@@ -265,7 +285,7 @@ export function suggest(tr, e, sl) {
   const st = stepOf(sl, kind);
   const t = e.t || sl.lo;
   const kg = secs ? null : e.kg ?? null;
-  const sets = e.sets || [];
+  const sets = workReps(e);
   if (!sets.length) return { t, kg, why: 'Isti cilj.' };
   const min = Math.min(...sets);
   const sum = sets.reduce((a, b) => a + b, 0);
@@ -383,7 +403,10 @@ export function trainingStats(tr, start, end) {
 }
 
 // Procena snage: najbolja serija preračunata na jedno ponavljanje (Epley)
-const strength = (e) => (e.kg && e.sets?.length ? e.kg * (1 + Math.max(...e.sets) / 30) : null);
+const strength = (e) => {
+  const v = (e.sets || []).map((r, i) => (setKgOf(e, i) ? setKgOf(e, i) * (1 + r / 30) : 0));
+  return v.length && Math.max(...v) > 0 ? Math.max(...v) : null;
+};
 
 // Promena snage u poslednjih 6 nedelja za vežbe sa kilažom, rađene bar 3 puta
 export function strengthChanges(tr, windowDays = 42) {
@@ -407,7 +430,7 @@ export function trainingContext(tr, key) {
   if (!Object.keys(tr.days).length) return '';
   const parts = [];
   const w = workoutOf(tr, key), p = dayProgress(tr, key);
-  const done = doneOf(tr, key).map((e) => `${exInfo(tr, e.x).name} ${goalText(exInfo(tr, e.x).kind, e.sets?.length || 0, Math.max(0, ...(e.sets || [])), e.kg)}`);
+  const done = doneOf(tr, key).map((e) => `${exInfo(tr, e.x).name} ${setsText(e, exInfo(tr, e.x).kind)}`);
   parts.push(w ? `Trening tog dana: ${w.name}, urađeno ${p.done} od ${p.total} vežbi${done.length ? ` (${done.join('; ')})` : ''}.` : `Tog dana nema treninga u planu${done.length ? `, urađeno: ${done.join('; ')}` : ''}.`);
   const s = trainingStats(tr, addDays(key, -6), key);
   if (tr.days[key]?.cardio) parts.push(`Urađeno i zagrevanje, kardio oko ${CARDIO_KCAL} kcal.`);
@@ -538,28 +561,30 @@ export const DEFAULT_BW = 80;
 
 // e: zapis vežbe za dan (x, kg, sets), slot: mesto u planu (pauza), paired: u paru i nije poslednja u paru
 export function exerciseKcal(tr, e, slot, bw, paired = false) {
-  const sets = (e.sets || []).filter((v) => isNum(v) && v > 0);
-  if (!sets.length) return { kcal: 0, sec: 0, noKg: false };
+  // serije sa kilažom svake serije (setKg) ili glavnom kilažom
+  const rows = (e.sets || []).map((r, i) => ({ r, kg: isNum(setKgOf(e, i)) ? setKgOf(e, i) : 0 })).filter((q) => isNum(q.r) && q.r > 0);
+  if (!rows.length) return { kcal: 0, sec: 0, noKg: false };
+  const sets = rows.map((q) => q.r);
   const kind = exInfo(tr, e.x).kind;
   const p = EXP[e.x] || EXP_KIND[kind] || EXP_KIND.mas;
   const total = sets.reduce((a, b) => a + b, 0);
-  const kg = isNum(e.kg) ? e.kg : 0;
   let work, workSec;
   if (kind === 'sek' || p.met) {
     work = (p.met || 3) * bw * (total / 3600);
     workSec = total;
   } else if (e.x === 'sled') {
-    work = total * (0.09 * kg + 0.025 * bw);
+    work = rows.reduce((a, q) => a + q.r * (0.09 * q.kg + 0.025 * bw), 0);
     workSec = total * 15;
   } else {
     const sides = p.sides || 1;
-    work = total * sides * (kg * (p.n || 1) * p.re + bw * (p.fb || 0)) * KCAL_PER_KGM;
+    work = rows.reduce((a, q) => a + q.r * sides * (q.kg * (p.n || 1) * p.re + bw * (p.fb || 0)), 0) * KCAL_PER_KGM;
     workSec = total * sides * 4;
   }
   const restEach = paired ? 15 : restSec(slot?.rest || '90 s');
   const sec = workSec + sets.length * restEach;
   const time = TIME_MET * bw * (sec / 3600);
-  return { kcal: (work + time) * EPOC, sec, noKg: !isNum(e.kg) && ['sip', 'buc', 'mas'].includes(kind) && e.x !== 'goblet' ? true : false };
+  const anyKg = isNum(e.kg) || (e.setKg || []).some(isNum);
+  return { kcal: (work + time) * EPOC, sec, noKg: !anyKg && ['sip', 'buc', 'mas'].includes(kind) && e.x !== 'goblet' };
 }
 
 // Potrošnja za dan: urađene vežbe (done), i procena celog treninga po ciljevima (planned)

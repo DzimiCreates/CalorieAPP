@@ -64,6 +64,10 @@ Potrebno: Android 7.0 ili noviji.
   200 ljudi 3 treninga nedeljno sa ~10 serija po mišiću dala su skoro isti rast kao 6 treninga sa ~20, a najbolje je
   prošao full body 3× sa supersetovima. Važnije od broja serija je da je svaka teška. Treninzi A–D traju ~42–50 min;
   teška vežba je prva, potisak i povlačenje su u supersetu, pomoćne vežbe su u paru.
+- *Kilaža po seriji*: osnova je jedna kilaža za sve radne serije (tako se napredak najjasnije vidi), a prekidač
+  „Različita kilaža po seriji” otvara kilažu za svaku seriju (npr. lakša prva serija ili smanjenje na kraju).
+  Cilj, predlog za sledeći put i provera napora gledaju samo serije sa glavnom kilažom; kalorije i procena snage
+  računaju svaku seriju sa njenom kilažom.
 - *Kako se radi i koja je mašina*: uz svaku vežbu piše i engleski naziv (kako se zove u teretani i na YouTube-u),
   a „ⓘ Kako se radi” otvara opis sprave koju tražiš, uputstvo u 3–4 koraka, mišiće i dugmad **Video** (YouTube) i
   **Slike** (Google slike mašine). „📷 Pitaj Claude-a” otvara čet sa pripremljenim pitanjem: slikaj spravu u teretani i

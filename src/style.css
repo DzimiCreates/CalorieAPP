@@ -425,3 +425,9 @@ body.kb .composer { bottom: 0; }
 .guide-box ol { margin: 0 0 6px; padding-left: 20px; }
 .guide-box li { margin-bottom: 3px; }
 .guide-box a.btn { text-decoration: none; }
+
+/* kilaža po seriji */
+.sets .set-col { display: flex; flex-direction: column; gap: 4px; }
+.sets.per-set { align-items: flex-start; }
+.sets input.set-kg { font-size: 13px; padding: 6px 4px; color: var(--text-2); }
+.sets input.set-kg.diff { color: var(--text); border-color: var(--accent); }

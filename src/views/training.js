@@ -8,7 +8,7 @@ import { guideOf, guideLinks } from '../exercises.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
   goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
-  PRESETS, workoutKcal, kcalRange, DEFAULT_BW, effortCheck,
+  PRESETS, workoutKcal, kcalRange, DEFAULT_BW, effortCheck, setsText, setKgOf,
 } from '../training.js';
 
 const str = (v) => (isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
@@ -75,6 +75,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal, openChat }) {
   const done = e.done === true;
   const t = (done && e.t) || target.t;
   const sets = e.sets || [];
+  const perSet = !secs && Array.isArray(e.setKg);
 
   const edit = (fn) => editTrainingDay(date, (d) => {
     // trening se vezuje za dan pri prvom unosu, da kasnija izmena plana ne promeni prošle dane
@@ -106,7 +107,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal, openChat }) {
         <h3>${info.name}</h3>
         ${guideOf(x) && html`<div class="ex-en">${guideOf(x).en}</div>`}
         <div class="ex-goal num">${goalText(kind, done ? sets.length : slot.n, t, done ? null : target.kg)}${done && kcal > 0 ? html` <span class="ex-kcal">· ≈ ${Math.round(kcal)} kcal</span>` : ''}</div>
-        <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${(prev.e.sets || []).map(str).join(', ')}${prev.e.kg && !secs ? ` sa ${str(prev.e.kg)} kg` : ''}.` : 'Prvi put.'}${paired ? ' Bez pauze, odmah sledeća.' : slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
+        <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${setsText(prev.e, kind)}.` : 'Prvi put.'}${paired ? ' Bez pauze, odmah sledeća.' : slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
       </div>
       ${!future && html`<div class="yn" role="group" aria-label=${`Urađeno: ${info.name}`}>
         <button aria-pressed=${done ? 'true' : 'false'} class=${done ? 'on' : ''} onClick=${yes}>Da</button>
@@ -125,12 +126,19 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal, openChat }) {
       </div>`}
       <div class="field">
         <label>${secs ? 'Sekunde' : 'Ponavljanja'} po seriji <span class="muted">(cilj ${str(t)})</span></label>
-        <div class="sets">
-          ${sets.map((v, i) => html`<${NumInput} key=${i} class=${v >= t ? 'hit' : 'miss'} value=${v} aria-label=${`Serija ${i + 1}`}
-            onValue=${(n) => change((q) => { q.sets[i] = n ?? 0; })} />`)}
-          <button class="iconbtn" aria-label="Dodaj seriju" onClick=${() => change((q) => q.sets.push(t))}>+</button>
-          ${sets.length > 1 && html`<button class="iconbtn" aria-label="Ukloni poslednju seriju" onClick=${() => change((q) => q.sets.pop())}>−</button>`}
+        <div class=${'sets' + (perSet ? ' per-set' : '')}>
+          ${sets.map((v, i) => html`<div class="set-col" key=${i}>
+            <${NumInput} class=${v >= t ? 'hit' : 'miss'} value=${v} aria-label=${`Serija ${i + 1}`}
+              onValue=${(n) => change((q) => { q.sets[i] = n ?? 0; })} />
+            ${perSet && html`<${NumInput} class=${'set-kg' + (isNum(e.setKg?.[i]) && e.setKg[i] !== e.kg ? ' diff' : '')} decimal value=${e.setKg?.[i] ?? null}
+              placeholder=${isNum(e.kg) ? str(e.kg) : 'kg'} aria-label=${`Kilaža, serija ${i + 1}`}
+              onValue=${(n) => change((q) => { q.setKg ??= q.sets.map(() => null); q.setKg[i] = isNum(n) && n !== q.kg ? n : null; })} />`}
+          </div>`)}
+          <button class="iconbtn" aria-label="Dodaj seriju" onClick=${() => change((q) => { q.sets.push(t); if (q.setKg) q.setKg.push(null); })}>+</button>
+          ${sets.length > 1 && html`<button class="iconbtn" aria-label="Ukloni poslednju seriju" onClick=${() => change((q) => { q.sets.pop(); if (q.setKg) q.setKg.length = q.sets.length; })}>−</button>`}
         </div>
+        ${perSet && html`<div class="tiny muted">Donji red je kilaža serije; prazno = ${isNum(e.kg) ? `${str(e.kg)} kg` : 'glavna kilaža'}. U cilj i predlog za sledeći put ulaze serije sa glavnom kilažom.</div>`}
+        ${!secs && html`<div class="row small" style="margin-top:6px"><span class="spacer">Različita kilaža po seriji</span><${Switch} checked=${perSet} onChange=${(on) => change((q) => { if (on) q.setKg = q.sets.map(() => null); else delete q.setKg; })} /></div>`}
       </div>
       ${(() => { const c = effortCheck({ ...e, x }, t, kind); return c && html`<div class=${'tiny effort ' + c.level}>${c.level === 'good' ? '✓ ' : c.level === 'flat' ? '⚠️ ' : 'ℹ️ '}${c.text}</div>`; })()}
       <div class="seg" role="group" aria-label="Kako je bilo?">
@@ -261,7 +269,7 @@ function ProgressTab({ tr, today, bwOf }) {
         <div class="hbars">
           ${a.map((q, i) => html`<div><b class="num">${str(vals[i])}</b><span style=${`height:${Math.max(3, Math.round((vals[i] / max) * 64))}px`}></span><em class="num">${fmtShort(q.key)}</em></div>`)}
         </div>
-        <p class="note" style="margin-bottom:0">Poslednje: ${(last.sets || []).map(str).join(', ')}${last.kg && info.kind !== 'sek' ? ` sa ${str(last.kg)} kg` : ''}. <b>Sledeći cilj: ${goalText(info.kind, slot.n, n.t, n.kg)}</b></p>
+        <p class="note" style="margin-bottom:0">Poslednje: ${setsText(last, info.kind)}. <b>Sledeći cilj: ${goalText(info.kind, slot.n, n.t, n.kg)}</b></p>
       </div>`;
     })}
   `;
