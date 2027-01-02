@@ -5,7 +5,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Preferences } from '@capacitor/preferences';
 import { fmtLong, nowTime, todayKey } from './dates.js';
 import { isNum, fmtKcal } from './format.js';
-import { trainingContext } from './training.js';
+import { trainingContext, planOf, exInfo } from './training.js';
+import { guideOf } from './exercises.js';
 
 const KEY_PREF = 'kalorije-anthropic-key';
 const MODEL_PREF = 'kalorije-anthropic-model';
@@ -50,7 +51,7 @@ export async function testKey(apiKey) {
 
 // ---------- prompt i šema odgovora ----------
 
-const SYSTEM = `Ti si asistent za ishranu u ličnoj Android aplikaciji za praćenje kalorija. Korisnik piše na srpskom (latinica, ponekad bez kvačica) šta je pojeo ili popio, ili šalje sliku obroka. Tvoj posao je da proceniš kalorije što realnije i da odgovoriš kratko.
+const SYSTEM = `Ti si asistent za ishranu i trening u ličnoj Android aplikaciji za praćenje kalorija. Korisnik piše na srpskom (latinica, ponekad bez kvačica) šta je pojeo ili popio, ili šalje sliku obroka. Tvoj posao je da proceniš kalorije što realnije i da odgovoriš kratko.
 
 Kako procenjuješ:
 - Za svaku stavku koristi navedenu količinu (grami, komadi, kašike, šolje...). Ako količina nije navedena, pretpostavi uobičajenu porciju kakva je u Srbiji i u polju "amount" napiši šta si pretpostavio.
@@ -64,7 +65,12 @@ Razgovor:
 - Ako poruka nije opis hrane (pitanje o ishrani, "koliko još smem danas" i slično), odgovori u "reply" i stavi "meal": null. Za takva pitanja koristi kontekst aplikacije iz poruke (koliko je već uneto danas, bicikl, trening sa tegovima, procenjena potrošnja). Kalorije sa treninga ne dodaji posebno: već su u procenjenoj potrošnji.
 - Ako veličina porcije bitno menja rezultat, daj procenu i u "reply" postavi jedno kratko pitanje.
 - "reply" piši prijateljski, na srpskom latinicom, najviše 2–3 kratke rečenice, bez markdown-a i bez ponavljanja stavki (one se prikazuju posebno).
-- "title" je kratak naziv obroka, npr. "Doručak", "Ručak: pasulj", "Užina".`;
+- "title" je kratak naziv obroka, npr. "Doručak", "Ručak: pasulj", "Užina".
+
+Teretana:
+- Korisnik može da pošalje sliku sprave ili mašine u teretani ili da pita kako se radi neka vežba. Tada je "meal": null.
+- U "reply" reci koja je to sprava (srpski i engleski naziv), koja vežba iz njegovog plana se radi na njoj (spisak vežbi iz plana je u kontekstu, ako je poslat), i ukratko kako se podešava i izvodi. Ako se na slici ne vidi dovoljno, reci šta bi pomoglo (npr. slika sa strane).
+- Za pitanja o teretani "reply" može imati do 6 kratkih rečenica.`;
 
 const MEAL_SCHEMA = {
   type: 'object',
@@ -106,7 +112,7 @@ const MEAL_SCHEMA = {
 };
 
 // Kontekst aplikacije koji ide uz svaku korisnikovu poruku (ostaje u istoriji, pa je razgovor append-only)
-export function contextText(state, date, maint) {
+export function contextText(state, date, maint, gym = false) {
   const e = state.days[date] || {};
   const parts = [`Datum unosa: ${fmtLong(date)}${date === todayKey() ? `, sada je ${nowTime()}` : ''}.`];
   const meals = e.meals || [];
@@ -122,6 +128,10 @@ export function contextText(state, date, maint) {
   parts.push(`Cilj proteina: ${pt} g/kg${isNum(lastW) ? ` (≈ ${Math.round(pt * lastW)} g/dan pri težini ${lastW} kg)` : ''}.`);
   const train = trainingContext(state.training, date);
   if (train) parts.push(train);
+  if (gym) {
+    const xs = [...new Set(planOf(state.training).w.flatMap((w) => w.s.map((q) => q.x)))];
+    parts.push(`Vežbe u planu korisnika (srpski — engleski): ${xs.map((x) => `${exInfo(state.training, x).name}${guideOf(x) ? ` — ${guideOf(x).en}` : ''}`).join('; ')}.`);
+  }
   return `[Kontekst aplikacije — ${parts.join(' ')}]`;
 }
 
@@ -153,8 +163,10 @@ export async function sendMessage({ history, user, state, date, maint }) {
 
   const content = [];
   if (user.image) content.push({ type: 'image', source: { type: 'base64', media_type: user.image.media_type, data: user.image.data } });
-  content.push({ type: 'text', text: contextText(state, date, maint) });
-  content.push({ type: 'text', text: user.text?.trim() || 'Proceni kalorije obroka sa slike.' });
+  // spisak vežbi iz plana ide uz sliku ili pitanje o teretani (da bi Claude rekao koja je vežba na toj spravi)
+  const gym = !!user.image || /(ma[sš]in|sprav|ve[zž]b|trening|teretan|kako se radi|koja je ovo|[sš]ipk|bu[cč]ic|sajl|klup)/i.test(user.text || '');
+  content.push({ type: 'text', text: contextText(state, date, maint, gym) });
+  content.push({ type: 'text', text: user.text?.trim() || 'Šta je na slici? Ako je obrok, proceni kalorije; ako je sprava u teretani, reci šta je i koja vežba iz mog plana se radi na njoj.' });
   const userMsg = { role: 'user', content };
   const messages = [...history, userMsg];
 
@@ -233,17 +245,25 @@ function stripImages(history) {
   });
 }
 
+// Kad se promeni sistemski prompt, thinking blokovi iz ranijih razgovora više ne prolaze proveru istorije
+// na API-ju, pa se iz sačuvanih razgovora uklanjaju (poruke ostaju).
+const PROMPT_V = 2;
+const noThinking = (history) => history.map((m) => (m.role === 'assistant' && Array.isArray(m.content)
+  ? { ...m, content: m.content.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking') } : m));
+
 export async function loadChats() {
   try {
     const raw = (await Preferences.get({ key: CHAT_PREF })).value;
-    return raw ? JSON.parse(raw) : {};
+    const chats = raw ? JSON.parse(raw) : {};
+    for (const c of Object.values(chats)) if (c.pv !== PROMPT_V) { c.history = noThinking(c.history || []); c.pv = PROMPT_V; }
+    return chats;
   } catch { return {}; }
 }
 
 export async function saveChats(chats) {
   const keys = Object.keys(chats).sort().slice(-5);
   const out = {};
-  for (const k of keys) out[k] = { history: stripImages(chats[k].history || []), view: (chats[k].view || []).map((v) => ({ ...v, image: undefined })) };
+  for (const k of keys) out[k] = { pv: PROMPT_V, history: stripImages(chats[k].history || []), view: (chats[k].view || []).map((v) => ({ ...v, image: undefined })) };
   try { await Preferences.set({ key: CHAT_PREF, value: JSON.stringify(out) }); } catch (e) { console.warn('chat save', e); }
 }
 

@@ -9,6 +9,8 @@ import { Icon, toast } from '../ui.js';
 
 // Razgovori po danu: { [datum]: { history: BetaMessageParam[], view: [...] } }
 export const chatSig = signal({});
+// Tekst koji drugi ekran (npr. Trening) upiše u polje za poruku pre otvaranja četa
+export const chatPrefill = signal('');
 export async function initChats() {
   chatSig.set(await loadChats());
 }
@@ -90,7 +92,7 @@ function MealCard({ meal, date, item, idx, lastAdded, dayMeals }) {
 export function ChatView({ state, date, setDate, maint }) {
   const chats = useSignal(chatSig);
   const chat = chats[date] || { history: [], view: [] };
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => { const p = chatPrefill.get(); if (p) chatPrefill.set(''); return p || ''; });
   const [img, setImg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [hasKey, setHasKey] = useState(null);

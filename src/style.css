@@ -415,3 +415,13 @@ body.kb .composer { bottom: 0; }
 .effort { margin: -2px 0 8px; }
 .effort.good { color: var(--good); }
 .effort.flat { color: var(--warn); }
+
+/* vodič za vežbe */
+.ex-en { font-size: 13px; color: var(--text-2); margin: -2px 0 2px; font-style: italic; }
+.guide { margin-top: 4px; }
+.guide-toggle { padding: 6px 0; }
+.guide-box { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-top: 4px; font-size: 14px; }
+.guide-box p { margin: 0 0 6px; }
+.guide-box ol { margin: 0 0 6px; padding-left: 20px; }
+.guide-box li { margin-bottom: 3px; }
+.guide-box a.btn { text-decoration: none; }

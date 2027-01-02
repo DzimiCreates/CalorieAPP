@@ -64,6 +64,10 @@ Potrebno: Android 7.0 ili noviji.
   200 ljudi 3 treninga nedeljno sa ~10 serija po mišiću dala su skoro isti rast kao 6 treninga sa ~20, a najbolje je
   prošao full body 3× sa supersetovima. Važnije od broja serija je da je svaka teška. Treninzi A–D traju ~42–50 min;
   teška vežba je prva, potisak i povlačenje su u supersetu, pomoćne vežbe su u paru.
+- *Kako se radi i koja je mašina*: uz svaku vežbu piše i engleski naziv (kako se zove u teretani i na YouTube-u),
+  a „ⓘ Kako se radi” otvara opis sprave koju tražiš, uputstvo u 3–4 koraka, mišiće i dugmad **Video** (YouTube) i
+  **Slike** (Google slike mašine). „📷 Pitaj Claude-a” otvara čet sa pripremljenim pitanjem: slikaj spravu u teretani i
+  Claude kaže šta je (srpski i engleski naziv) i koja vežba iz tvog plana se radi na njoj.
 - *Provera napora* (test iz videa): uz svaku urađenu vežbu aplikacija proverava da li ponavljanja padaju iz serije u
   seriju (npr. 12 → 11 → 9 = dobar napor). Ako su ista ili rastu, a iznad cilja su, sledeći put ide veća kilaža.
   U Zaključcima se vidi koliko često su serije bile premalo teške i da li za 12 nedelja rastu glavne vežbe.
@@ -179,6 +183,7 @@ npm run apk          # vite build + cap sync + gradle assembleRelease
 Struktura:
 - `src/main.js` — aplikacija, navigacija, podsetnici pri pokretanju/povratku
 - `src/store.js` — lokalno skladište (Capacitor Preferences)
+- `src/exercises.js` — vodič za vežbe (engleski naziv, sprava, uputstvo, mišići, linkovi za video i slike)
 - `src/training.js` — katalog vežbi, plan, napredovanje i zaključci o treningu; `src/views/training.js` — ekran
 - `src/analysis.js` — trend, procena potrošnje, periodi, tabele, zaključci
 - `src/reminders.js` — lokalna obaveštenja

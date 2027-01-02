@@ -4,6 +4,7 @@ import { editTrainingDay, editPlan } from '../store.js';
 import { addDays, weekStart, fmtShort, fmtLong, relativeLabel, parseKey, WEEKDAYS, WEEKDAYS_SHORT, weekday } from '../dates.js';
 import { isNum, parseNum } from '../format.js';
 import { Icon, Switch, toast } from '../ui.js';
+import { guideOf, guideLinks } from '../exercises.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
   goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
@@ -30,15 +31,39 @@ function ExerciseOptions({ tr, only, current }) {
   for (const id of [...Object.keys(CATALOG), ...Object.keys(planOf(tr).custom || {})]) {
     const x = exInfo(tr, id);
     if (only && x.group !== only && id !== current) continue;
-    (groups[x.group] ??= []).push([id, x.name]);
+    const en = guideOf(id)?.en;
+    (groups[x.group] ??= []).push([id, en ? `${x.name} · ${en}` : x.name]);
   }
   return Object.entries(groups).map(([g, list]) => html`<optgroup label=${g}>${list.map(([id, name]) => html`<option value=${id} selected=${id === current}>${name}</option>`)}</optgroup>`);
 }
 
+// ---------- vodič: šta je vežba i koja je mašina ----------
+
+function GuideBox({ x, kind, name, open, setOpen, openChat }) {
+  const g = guideOf(x);
+  const links = guideLinks(x, kind);
+  if (!g) return null;
+  return html`<div class="guide">
+    <button class="linkbtn guide-toggle" aria-expanded=${open ? 'true' : 'false'} onClick=${() => setOpen(!open)}>${open ? 'Sakrij uputstvo' : 'ⓘ Kako se radi i koja je mašina'}</button>
+    ${open && html`<div class="guide-box">
+      <p><b>Šta tražiš:</b> ${g.eq}</p>
+      <ol>${g.how.map((h) => html`<li>${h}</li>`)}</ol>
+      <p class="tiny muted"><b>Mišići:</b> ${g.m}</p>
+      <div class="row wrap">
+        <a class="btn small secondary" href=${links.video} target="_blank" rel="noopener">▶ Video</a>
+        <a class="btn small secondary" href=${links.images} target="_blank" rel="noopener">🖼 Slike</a>
+        ${openChat && html`<button class="btn small secondary" onClick=${() => openChat(`Kako da nađem mašinu i uradim vežbu „${name}” (${g.en})? Šaljem sliku sprave koju vidim u teretani.`)}>📷 Pitaj Claude-a</button>`}
+      </div>
+      <p class="tiny muted" style="margin:6px 0 0">Video i slike otvaraju pretragu na engleskom, jer tako ima najviše rezultata. U Claude-u možeš da slikaš spravu u teretani i pitaš šta je.</p>
+    </div>`}
+  </div>`;
+}
+
 // ---------- jedna vežba ----------
 
-function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
+function ExerciseCard({ tr, date, slot, future, paired, kcal, openChat }) {
   const [swap, setSwap] = useState(false);
+  const [help, setHelp] = useState(false);
   const e = tr.days[date]?.ex?.[slot.id] || {};
   const x = e.x || slot.x;
   const info = exInfo(tr, x);
@@ -79,6 +104,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
     <div class="ex-head">
       <div class="spacer">
         <h3>${info.name}</h3>
+        ${guideOf(x) && html`<div class="ex-en">${guideOf(x).en}</div>`}
         <div class="ex-goal num">${goalText(kind, done ? sets.length : slot.n, t, done ? null : target.kg)}${done && kcal > 0 ? html` <span class="ex-kcal">· ≈ ${Math.round(kcal)} kcal</span>` : ''}</div>
         <div class="tiny muted">${prev ? `Prošli put (${fmtShort(prev.key)}): ${(prev.e.sets || []).map(str).join(', ')}${prev.e.kg && !secs ? ` sa ${str(prev.e.kg)} kg` : ''}.` : 'Prvi put.'}${paired ? ' Bez pauze, odmah sledeća.' : slot.rest ? ` Pauza ${slot.rest}.` : ''}</div>
       </div>
@@ -124,6 +150,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
         </div>
       </div>
     </div>`}
+    <${GuideBox} x=${x} kind=${kind} name=${info.name} open=${help} setOpen=${setHelp} openChat=${openChat} />
     ${e.done === false && html`<div class="tiny muted">Preskočeno. Cilj ostaje isti za sledeći put.</div>`}
     ${!done && !future && (swap
       ? html`<select class="txt mt" aria-label=${`Zamena za ${info.name}`} onChange=${(ev) => { const v = ev.currentTarget.value; setSwap(false); edit((q) => { for (const k of Object.keys(q)) delete q[k]; q.x = v; }); }}>
@@ -135,7 +162,7 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal }) {
 
 // ---------- trening za izabrani dan ----------
 
-function DayTab({ tr, date, setDate, today, bwOf }) {
+function DayTab({ tr, date, setDate, today, bwOf, openChat }) {
   const monday = weekStart(date);
   const w = workoutOf(tr, date);
   const slots = slotsOf(tr, date);
@@ -192,7 +219,7 @@ function DayTab({ tr, date, setDate, today, bwOf }) {
 
     ${tired && html`<div class="card warn"><strong>Umor se skuplja.</strong> <span class="small">U poslednjih 7 dana ${tired.bad} od ${tired.total} vežbi bilo je teško ili ispod cilja. Danas uradi seriju manje po vežbi ili izaberi odmor.</span></div>`}
     ${groupSlots(slots).map((g) => {
-      const cards = g.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} paired=${g.length > 1 && s !== g[g.length - 1]} kcal=${kc.per[s.id]} />`);
+      const cards = g.map((s) => html`<${ExerciseCard} key=${date + s.id} tr=${tr} date=${date} slot=${s} future=${future} paired=${g.length > 1 && s !== g[g.length - 1]} kcal=${kc.per[s.id]} openChat=${openChat} />`);
       return g.length > 1 ? html`<div class="pair" key=${date + g[0].id + 'p'}><div class="pair-label">U paru: serija prve, serija druge, pa pauza</div>${cards}</div>` : cards;
     })}
     ${future && slots.length > 0 && html`<p class="note center">Unos se otvara kad dođe taj dan.</p>`}
@@ -230,7 +257,7 @@ function ProgressTab({ tr, today, bwOf }) {
       const slot = planSlotOr(tr, last);
       const n = nextOf(tr, last, slot);
       return html`<div class="card" key=${x}>
-        <h2>${info.name} <span class="sub">${useKg ? 'kg' : info.kind === 'sek' ? 'ukupno sekundi' : 'ukupno ponavljanja'}</span></h2>
+        <h2>${info.name}${guideOf(x) ? html` <span class="tiny muted" style="font-weight:400">${guideOf(x).en}</span>` : ''} <span class="sub">${useKg ? 'kg' : info.kind === 'sek' ? 'ukupno sekundi' : 'ukupno ponavljanja'}</span></h2>
         <div class="hbars">
           ${a.map((q, i) => html`<div><b class="num">${str(vals[i])}</b><span style=${`height:${Math.max(3, Math.round((vals[i] / max) * 64))}px`}></span><em class="num">${fmtShort(q.key)}</em></div>`)}
         </div>
@@ -361,14 +388,14 @@ function PlanTab({ tr }) {
   `;
 }
 
-export function TrainingView({ tr, date, setDate, today, bwOf = () => null }) {
+export function TrainingView({ tr, date, setDate, today, bwOf = () => null, openChat }) {
   const [tab, setTab] = useState('day');
   const tabs = [['day', 'Dan'], ['progress', 'Napredak'], ['plan', 'Plan']];
   return html`
     <div class="seg" style="margin-top:6px">
       ${tabs.map(([id, label]) => html`<button class=${tab === id ? 'active' : ''} onClick=${() => { setTab(id); window.scrollTo(0, 0); }}>${label}</button>`)}
     </div>
-    ${tab === 'day' ? html`<${DayTab} tr=${tr} date=${date} setDate=${setDate} today=${today} bwOf=${bwOf} />`
+    ${tab === 'day' ? html`<${DayTab} tr=${tr} date=${date} setDate=${setDate} today=${today} bwOf=${bwOf} openChat=${openChat} />`
       : tab === 'progress' ? html`<${ProgressTab} tr=${tr} today=${today} bwOf=${bwOf} />`
         : html`<${PlanTab} tr=${tr} />`}
   `;

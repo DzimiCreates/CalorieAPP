@@ -15,7 +15,7 @@ import { BulkView } from './views/bulk.js';
 import { OverviewView } from './views/overview.js';
 import { InsightsView } from './views/insights.js';
 import { SettingsView } from './views/settings.js';
-import { ChatView, initChats } from './views/chat.js';
+import { ChatView, initChats, chatPrefill } from './views/chat.js';
 import { TrainingView } from './views/training.js';
 
 const nav = signal({ tab: 'entry', date: entryDayKey(), trainDate: entryDayKey(), sub: null });
@@ -51,7 +51,7 @@ function App() {
   let body;
   if (tab === 'entry' && sub === 'bulk') body = html`<${BulkView} state=${state} close=${() => go({ sub: null })} />`;
   else if (tab === 'entry') body = html`<${EntryView} state=${state} model=${model} maint=${maintNow} date=${n.date} setDate=${(d) => go({ date: d })} openBulk=${() => { go({ sub: 'bulk' }); window.scrollTo(0, 0); }} openChat=${() => { go({ tab: 'chat' }); }} openTraining=${() => { go({ tab: 'training', trainDate: entryDayKey() }); window.scrollTo(0, 0); }} />`;
-  else if (tab === 'training') body = html`<${TrainingView} tr=${state.training} date=${n.trainDate} setDate=${(d) => go({ trainDate: d })} today=${entryDayKey()} bwOf=${(k) => (model.empty ? null : weightRef(model, k))} />`;
+  else if (tab === 'training') body = html`<${TrainingView} tr=${state.training} date=${n.trainDate} setDate=${(d) => go({ trainDate: d })} today=${entryDayKey()} bwOf=${(k) => (model.empty ? null : weightRef(model, k))} openChat=${(t) => { chatPrefill.set(t); go({ tab: 'chat' }); window.scrollTo(0, 0); }} />`;
   else if (tab === 'chat') body = html`<${ChatView} state=${state} date=${n.date} setDate=${(d) => go({ date: d })} maint=${maintNow} />`;
   else if (tab === 'overview') body = html`<${OverviewView} state=${state} model=${model} maintNow=${maintNow} openDay=${(d) => { go({ tab: 'entry', date: d, sub: null }); window.scrollTo(0, 0); }} />`;
   else if (tab === 'insights') body = html`<${InsightsView} model=${model} training=${state.training} />`;
