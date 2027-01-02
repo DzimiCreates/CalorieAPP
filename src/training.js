@@ -1,5 +1,6 @@
 // Trening: katalog vežbi, nedeljni plan (oprema teretane Kočović, Miljakovac), napredovanje i analiza.
-// Podaci: state.training = { days: { [datum]: { w, ex: { [mesto]: vežba } } }, plan: null | { w, custom } }
+// Podaci: state.training = { days: { [datum]: { w, ex: { [mesto]: vežba } } }, plan: null | { w, custom, preset?, pv? } }
+//   preset = id gotovog plana, pv = verzija gotovog plana kad je postavljen (vidi PRESET_V)
 //   cardio = true: urađeno zagrevanje, kardio od 100 kcal
 //   w  = id treninga za taj dan ('R' = odmor); bez w važi trening iz plana za taj dan u nedelji
 //   ex = { x: id vežbe, done: true|false, t: cilj, kg, sets: [ponavljanja], setKg?: [kilaža serije ili null = kao kg],
@@ -109,34 +110,50 @@ const FB = {
     S('fc1', 'deadlift', 3, 4, 6, '2–3 min', { step: 5 }), S('fc2', 'db_bench', 3, 8, 10, '2 min', PAIR), S('fc3', 'bb_row', 3, 6, 10, '2 min'),
     S('fc4', 'bulgarian', 2, 8, 10, '90 s'), S('fc5', 'lateral', 3, 12, 15, '60 s', { step: 1, ...PAIR }), S('fc6', 'hammer', 2, 10, 12, '60 s'),
     S('fc7', 'cable_crunch', 2, 12, 15, '60 s')] },
-  D: { id: 'FD', name: 'Full body D: četvrti trening', note: 'Lakši, pretežno mašine. ' + RIR, s: [
-    S('fd1', 'front_squat', 3, 6, 8, '2 min'), S('fd2', 'chest_press', 3, 8, 12, '90 s', PAIR), S('fd3', 'lat_plate', 3, 8, 12, '90 s'),
-    S('fd4', 'hip_thrust', 3, 8, 12, '90 s'), S('fd5', 'db_ohp', 2, 8, 12, '90 s'), S('fd6', 'rev_fly', 2, 12, 15, '45 s', PAIR),
+  // Vikend, dan posle petka (mrtvo dizanje): sve na mašinama, bez šipke i opterećenja donjih leđa
+  D: { id: 'FD', name: 'Full body D: vikend, mašine', note: 'Dan posle mrtvog dizanja: sve na mašinama, bez šipke, da se donja leđa odmore. Serije i dalje teške, do 0–1 ponavljanja u rezervi. U paru: serija prve, serija druge, pa pauza.', s: [
+    S('fd8', 'leg_press', 3, 10, 15, '2 min', { step: 10 }), S('fd2', 'chest_press', 3, 8, 12, '90 s', PAIR), S('fd3', 'lat_plate', 3, 8, 12, '90 s'),
+    S('fd9', 'sh_machine', 2, 8, 12, '90 s', PAIR), S('fd10', 'leg_ext', 2, 12, 15, '60 s'), S('fd6', 'rev_fly', 2, 12, 15, '45 s', PAIR),
     S('fd7', 'oh_tri', 2, 10, 15, '60 s', { step: 2.5 })] },
+  // Dodatni dan van rasporeda (uto, čet, ned): lakše, da ne smeta sledećem glavnom treningu
+  E: { id: 'FE', name: 'Full body E: dodatni dan', note: 'Za dan van rasporeda (utorak, četvrtak ili nedelja). Lakše nego glavni treninzi: mašine, 2 serije, ostavi 2 ponavljanja u rezervi, da ne smeta sledećem treningu. Ako nemaš vremena, uradi prve četiri vežbe.', s: [
+    S('fe1', 'leg_ext', 2, 12, 15, '60 s', PAIR), S('fe2', 'leg_curl', 2, 10, 12, '60 s'), S('fe3', 'pec', 2, 12, 15, '60 s', PAIR),
+    S('fe4', 'cable_row', 2, 10, 12, '60 s'), S('fe5', 'lateral', 2, 12, 15, '60 s', { step: 1, ...PAIR }), S('fe6', 'face_pull', 2, 12, 15, '60 s', { step: 2.5 }),
+    S('fe7', 'db_curl', 2, 10, 12, '60 s', PAIR), S('fe8', 'pushdown', 2, 10, 15, '45 s', { step: 2.5 }), S('fe9', 'plank', 2, 40, 75, '60 s')] },
 };
 const withDay = (w, day) => ({ ...structuredClone(w), day });
+// Verzija gotovih planova: kad se promene, onome ko je plan već izabrao nudi se nova verzija (changes)
+export const PRESET_V = 2;
+const EXTRA = 'Treninzi bez dana su u „Trening za ovaj dan”: E je lakši, za dan kad odeš van rasporeda.';
 export const PRESETS = {
   fb3: {
     name: 'Full body 3× nedeljno', short: 'pon · sre · pet',
-    desc: 'Oko 9–12 radnih serija po mišiću nedeljno (najbolji odnos rezultata i vremena). Četvrti trening (D) nema dan: izaberi ga u „Trening za ovaj dan” kad stigneš i 4. put.',
-    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0)],
+    desc: `Oko 9–12 radnih serija po mišiću nedeljno (najbolji odnos rezultata i vremena). ${EXTRA} D (mašine) je za četvrti put.`,
+    changes: 'Trening D je sada ceo na mašinama (presa umesto prednjeg čučnja), i dodat je lakši trening E za dodatni dan.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0), withDay(FB.E, 0)],
   },
   fb4: {
-    name: 'Full body 4× nedeljno', short: 'pon · uto · čet · sub',
-    desc: 'Oko 12–16 radnih serija po mišiću nedeljno, bliže maksimalnom rastu. Između treninga za iste mišiće uvek bar jedan dan pauze ili lakši trening.',
-    w: () => [withDay(FB.A, 1), withDay(FB.B, 2), withDay(FB.C, 4), withDay(FB.D, 6)],
+    name: 'Full body 4× nedeljno', short: 'pon · sre · pet · sub',
+    desc: `Tri glavna treninga radnim danima i vikend trening na mašinama, oko 12–16 radnih serija po mišiću nedeljno. Subota jer posle nje ide dan odmora; za nedelju promeni dan ispod. ${EXTRA}`,
+    changes: 'Dani su sada pon · sre · pet · sub. Subota (D) je ceo trening na mašinama, bez šipke, jer dolazi dan posle mrtvog dizanja, i dodat je lakši trening E za dodatni dan.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 6), withDay(FB.E, 0)],
   },
   fb3s: {
     name: 'Full body 3× kratko (2 serije)', short: 'pon · sre · pet',
-    desc: 'Iste vežbe, ali 2 teške serije po vežbi umesto 3 (savet iz videa za gušće nedelje ili kad napredak stane), oko 35–40 min. Probaj blok od 4–6 nedelja i prati da li kilaže rastu.',
-    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0)].map((w) => ({ ...w, name: w.name.replace('Full body', 'Kratki'), s: w.s.map((q) => ({ ...q, n: 2 })) })),
+    desc: `Iste vežbe, ali 2 teške serije po vežbi umesto 3 (savet iz videa za gušće nedelje ili kad napredak stane), oko 35–40 min. Probaj blok od 4–6 nedelja i prati da li kilaže rastu. ${EXTRA}`,
+    changes: 'Trening D je sada ceo na mašinama, i dodat je lakši trening E za dodatni dan.',
+    w: () => [withDay(FB.A, 1), withDay(FB.B, 3), withDay(FB.C, 5), withDay(FB.D, 0), withDay(FB.E, 0)].map((w) => ({ ...w, name: w.name.replace('Full body', 'Kratki'), s: w.s.map((q) => ({ ...q, n: 2 })) })),
   },
   split: {
     name: 'Plan po danima (7 treninga)', short: 'svaki dan druga grupa',
-    desc: 'Dosadašnji plan: teška vežba prva, 30–45 min dnevno.',
+    desc: 'Stari plan po mišićnim grupama, nije full body: teška vežba prva, 30–45 min dnevno.',
     w: () => structuredClone(DEFAULT_PLAN.w),
   },
 };
+// Gotov plan kome je izašla nova verzija (null ako nije)
+export const presetUpdate = (plan) => (plan?.preset && PRESETS[plan.preset]?.changes && (plan.pv || 1) < PRESET_V ? PRESETS[plan.preset] : null);
+// Imena treninga iz svih planova, za dane urađene po ranijem planu
+const KNOWN_W = Object.fromEntries([...DEFAULT_PLAN.w, ...Object.values(FB)].map((q) => [q.id, q.name]));
 
 // ---------- čišćenje podataka (učitavanje, rezervna kopija) ----------
 
@@ -181,7 +198,8 @@ function cleanPlan(p) {
   if (!w.length) return null;
   const custom = {};
   if (isObj(p.custom)) for (const [id, c] of Object.entries(p.custom)) if (isObj(c) && c.n) custom[id] = { n: String(c.n).slice(0, 60), k: STEP[c.k] ? c.k : 'mas' };
-  return { v: whole(p.v, 1), w, custom, ...(typeof p.preset === 'string' && PRESETS[p.preset] ? { preset: p.preset } : {}) };
+  const preset = typeof p.preset === 'string' && PRESETS[p.preset] ? { preset: p.preset, ...(Number.isInteger(p.pv) && p.pv > 0 ? { pv: p.pv } : {}) } : {};
+  return { v: whole(p.v, 1), w, custom, ...preset };
 }
 
 export function cleanTraining(t) {
@@ -247,10 +265,17 @@ export const doneOf = (tr, key) => exOf(tr, key).filter((e) => e.done === true);
 export const hit = (e) => workReps(e).length > 0 && workReps(e).every((v) => v >= (e.t || 0));
 
 export function workoutOf(tr, key) {
-  const w = tr.days[key]?.w;
+  const d = tr.days[key];
+  const w = d?.w;
   if (w === 'R') return null;
   const p = planOf(tr).w;
-  return (w ? p.find((q) => q.id === w) : p.find((q) => q.day === wdOf(key))) || null;
+  if (w) {
+    const f = p.find((q) => q.id === w);
+    if (f) return f;
+    // dan urađen po ranijem planu: ostaje pod starim imenom, sa vežbama koje su stvarno urađene
+    if (Object.values(d.ex || {}).some((e) => e.done === true)) return { id: w, name: KNOWN_W[w] || 'Trening iz ranijeg plana', day: 0, s: [], old: true };
+  }
+  return p.find((q) => q.day === wdOf(key)) || null;
 }
 
 const planSlotFor = (tr, x) => planOf(tr).w.flatMap((w) => w.s).find((s) => s.x === x) || null;

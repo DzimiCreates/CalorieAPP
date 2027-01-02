@@ -8,7 +8,7 @@ import { guideOf, guideLinks } from '../exercises.js';
 import {
   CATALOG, KINDS, KG_LABEL, DEFAULT_PLAN, planOf, exInfo, stepOf, doneOf, workoutOf, slotsOf, dayProgress, targetOf, nextOf,
   goalText, platesFor, history, planSlotOr, fatigue, trainingStats, groupSlots, durationOf, cardioDays, CARDIO_KCAL,
-  PRESETS, workoutKcal, kcalRange, DEFAULT_BW, effortCheck, setsText, setKgOf,
+  PRESETS, PRESET_V, presetUpdate, workoutKcal, kcalRange, DEFAULT_BW, effortCheck, setsText, setKgOf,
 } from '../training.js';
 
 const str = (v) => (isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '');
@@ -168,6 +168,25 @@ function ExerciseCard({ tr, date, slot, future, paired, kcal, openChat }) {
   </div>`;
 }
 
+// Nova verzija gotovog plana: ponudi je, a ne menjaj plan sam (možda ima ručne izmene)
+function PresetUpdateCard({ tr }) {
+  const pr = presetUpdate(tr.plan);
+  if (!pr) return null;
+  const apply = () => {
+    editPlan((p) => { p.w = PRESETS[p.preset].w(); p.pv = PRESET_V; });
+    toast(`Plan je ažuriran: ${pr.name}`, 2500);
+  };
+  return html`<div class="card good">
+    <h2>Nova verzija plana „${pr.name}”</h2>
+    <p class="small" style="margin-top:0">${pr.changes}</p>
+    <p class="tiny muted">Ručne izmene rasporeda se zamenjuju. Istorija, urađeni treninzi (i današnji) i dodate vežbe ostaju.</p>
+    <div class="row wrap">
+      <button class="btn small" onClick=${apply}>Primeni</button>
+      <button class="btn small secondary" onClick=${() => editPlan((p) => { p.pv = PRESET_V; })}>Zadrži stari</button>
+    </div>
+  </div>`;
+}
+
 // ---------- trening za izabrani dan ----------
 
 function DayTab({ tr, date, setDate, today, bwOf, openChat }) {
@@ -184,7 +203,10 @@ function DayTab({ tr, date, setDate, today, bwOf, openChat }) {
   const bw = bwKnown || DEFAULT_BW;
   const kc = workoutKcal(tr, date, bw);
 
+  const extra = !w && !future ? planOf(tr).w.find((q) => !q.day && /dodatni/i.test(q.name)) : null;
+
   return html`
+    <${PresetUpdateCard} tr=${tr} />
     <div class="week">
       <button class="iconbtn" aria-label="Prethodna nedelja" onClick=${() => setDate(addDays(date, -7))}>${Icon.left()}</button>
       <div class="week-days">
@@ -202,6 +224,8 @@ function DayTab({ tr, date, setDate, today, bwOf, openChat }) {
     <div class="card">
       <div class="small muted">${relativeLabel(date) ? `${relativeLabel(date)}, ` : ''}${fmtLong(date)}</div>
       <div class="w-title">${w ? w.name : 'Odmor od tegova'}</div>
+      ${w?.old && html`<div class="tiny muted">Urađeno po ranijem planu; prikazane su vežbe koje su urađene.</div>`}
+      ${extra && html`<div class="tiny muted">Ako ipak ideš u teretanu, ispod izaberi „${extra.name}” (lakši trening).</div>`}
       ${minutes > 0 && html`<div class="small muted num">oko ${minutes} min tegova</div>`}
       ${(kc.done > 0 || kc.cardio > 0)
         ? html`<div class="kcal-line num">🔥 ≈ <b>${kc.done + kc.cardio}</b> kcal potrošeno${kc.cardio && kc.done ? html` <span class="muted small">(tegovi ${kc.done} + kardio ${kc.cardio})</span>` : kc.cardio ? html` <span class="muted small">(kardio)</span>` : html` <span class="muted small">na tegovima</span>`}</div>
@@ -219,7 +243,8 @@ function DayTab({ tr, date, setDate, today, bwOf, openChat }) {
       <div class="field mt" style="margin-bottom:0">
         <label for="tw">Trening za ovaj dan</label>
         <select id="tw" class="txt" value=${w ? w.id : 'R'} onChange=${(e) => { const v = e.currentTarget.value; editTrainingDay(date, (d) => { d.w = v; }); }}>
-          ${planOf(tr).w.map((q) => html`<option value=${q.id}>${q.name}</option>`)}
+          ${w?.old && html`<option value=${w.id}>${w.name} (raniji plan)</option>`}
+          ${planOf(tr).w.map((q) => html`<option value=${q.id}>${q.name}${q.day ? '' : ' (bez dana)'}</option>`)}
           <option value="R">Odmor od tegova</option>
         </select>
       </div>
@@ -339,7 +364,7 @@ function PlanTab({ tr }) {
   function takePreset(id) {
     const pr = PRESETS[id];
     if (tr.plan && !confirm(`Postaviti „${pr.name}”? Trenutni raspored treninga se zamenjuje; istorija, urađeni treninzi i tvoje dodate vežbe ostaju.`)) return;
-    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = pr.w(); p.preset = id; });
+    editPlan((p) => { p.v = DEFAULT_PLAN.v; p.w = pr.w(); p.preset = id; p.pv = PRESET_V; });
     toast(`Postavljen: ${pr.name}`, 2500);
   }
   function addCustom() {
@@ -359,6 +384,7 @@ function PlanTab({ tr }) {
         ${plan.preset === id ? html`<span class="tiny ok-line">✓ trenutni</span>` : html`<button class="btn small secondary" onClick=${() => takePreset(id)}>Izaberi</button>`}
       </div>`)}
     </div>
+    <${PresetUpdateCard} tr=${tr} />
     <p class="note">Ponavljanja rastu od donje do gornje granice. Kad sve serije stignu do gornje, kilaža raste za upisani korak, a ponavljanja se vraćaju na donju.</p>
     ${plan.v < DEFAULT_PLAN.v && html`<div class="card good">
       <h2>Novi plan je spreman</h2>

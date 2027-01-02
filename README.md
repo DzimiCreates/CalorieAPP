@@ -58,8 +58,12 @@ Potrebno: Android 7.0 ili noviji.
 - *Napredak*: kilaža ili ponavljanja kroz poslednje treninge za svaku vežbu i sledeći cilj.
 - *Plan*: izmena vežbi, serija, raspona ponavljanja, koraka kilaže i dana; dodavanje vežbi kojih nema na spisku.
 - *Gotovi planovi* (Plan → Gotovi planovi): **Full body 3×** (pon/sre/pet, oko 9–12 radnih serija po mišiću
-  nedeljno; četvrti trening D bez dana, za nedelje kad stigneš 4×), **Full body 4×** (pon/uto/čet/sub, oko 12–16
-  serija), **Full body 3× kratko** (iste vežbe, 2 teške serije po vežbi, ~35–40 min) i dosadašnji plan po danima.
+  nedeljno), **Full body 4×** (pon/sre/pet + subota, oko 12–16 serija; subota je ceo trening na mašinama, bez šipke,
+  jer dolazi dan posle mrtvog dizanja), **Full body 3× kratko** (iste vežbe, 2 teške serije po vežbi, ~35–40 min)
+  i stari plan po mišićnim grupama (nije full body). Svi full body planovi imaju i trening **E: dodatni dan**
+  (bez dana, lakši: mašine, 2 serije, 2 ponavljanja u rezervi) za dan kad odeš van rasporeda: izabere se u
+  „Trening za ovaj dan”. Kad se gotov plan promeni, aplikacija ponudi novu verziju („Primeni” / „Zadrži stari”).
+  Dani urađeni po ranijem planu ostaju pod starim imenom, sa vežbama koje su stvarno urađene.
   Zasnovano na videu „Why Almost Everyone Is Wasting Their Time In The Gym” (Built With Science): u eksperimentu na
   200 ljudi 3 treninga nedeljno sa ~10 serija po mišiću dala su skoro isti rast kao 6 treninga sa ~20, a najbolje je
   prošao full body 3× sa supersetovima. Važnije od broja serija je da je svaka teška. Treninzi A–D traju ~42–50 min;
